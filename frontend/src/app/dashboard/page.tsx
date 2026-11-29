@@ -68,22 +68,29 @@ function progressPct(user: UserDoc): number {
 
 /* -- Offer Letter PDF helper -- */
 async function imgToBase64(url: string): Promise<string> {
-  const res = await fetch(url);
-  const blob = await res.blob();
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { reject(new Error('Canvas context unavailable')); return; }
+      ctx.drawImage(img, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`));
+    img.src = url;
   });
 }
 
 async function downloadOfferLetter(user: UserDoc) {
   const { jsPDF } = await import('jspdf');
   const [logoB64, sealB64, msmeB64] = await Promise.all([
-    imgToBase64('/skillinf-logo.png'),
-    imgToBase64('/skillinf-seal.png'),
-    imgToBase64('/msme-logo.png'),
+    imgToBase64('/skillinf-logo.webp'),
+    imgToBase64('/skillinf-seal.webp'),
+    imgToBase64('/msme-logo.webp'),
   ]);
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -181,7 +188,7 @@ async function downloadCertificate(user: UserDoc) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const W = 297; const H = 210;
 
-  const [templateB64] = await Promise.all([imgToBase64('/certificate-template.png')]);
+  const [templateB64] = await Promise.all([imgToBase64('/certificate-template.webp')]);
 
   const verifyUrl = `https://Skillinf.in/verify-certificate?id=${user._id}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
@@ -690,7 +697,7 @@ export default function DashboardPage() {  const router = useRouter();
         <Link href="/" className={styles.topLogo}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/skillinf-logo.png"
+            src="/skillinf-logo.webp"
             alt="Skillinf"
             className={styles.topLogoImg}
           />

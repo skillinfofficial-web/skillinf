@@ -245,7 +245,7 @@ export default function QuizPage() {
       <div className={styles.gateWrap}>
         <div className={styles.gateCard}>
           <Image
-            src="/skillinf-logo.png"
+            src="/skillinf-logo.webp"
             alt="Skillinf"
             width={130}
             height={44}

@@ -116,7 +116,7 @@ export default function SignUpPage() {
       <div className={styles.brand}>
         <Link href="/" className={styles.logoWrap} aria-label="Skillinf Home">
           <Image
-            src="/skillinf-logo.png"
+            src="/skillinf-logo.webp"
             alt="Skillinf"
             width={140}
             height={50}

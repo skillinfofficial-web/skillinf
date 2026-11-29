@@ -22,7 +22,7 @@ export default function MaintenanceClient({ message }: { message: string }) {
       {/* Fixed top brand bar — same as sign-in / sign-up */}
       <div className={styles.brand}>
         <Image
-          src="/skillinf-logo.png"
+          src="/skillinf-logo.webp"
           alt="Skillinf — Learn Built Grow"
           width={160}
           height={48}

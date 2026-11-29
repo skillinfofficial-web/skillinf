@@ -44,7 +44,7 @@ const jsonLd = {
     url: 'https://www.skillinf.in',
     logo: {
       '@type': 'ImageObject',
-      url: 'https://www.skillinf.in/skillinf-logo.png',
+      url: 'https://www.skillinf.in/skillinf-logo.webp',
     },
   },
 };

@@ -63,7 +63,7 @@ export default function Navbar() {
         {/* Logo */}
         <Link href="/" className={styles.logoWrap} aria-label="Skillinf Home">
           <Image
-            src="/skillinf-logo.png"
+            src="/skillinf-logo.webp"
             alt="Skillinf — Learn Built Grow"
             width={140}
             height={52}

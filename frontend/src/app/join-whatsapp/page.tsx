@@ -35,7 +35,7 @@ export default function JoinWhatsappPage() {
       <div className={styles.brand}>
         <Link href="/" className={styles.logoWrap} aria-label="Skillinf Home">
           <Image
-            src="/skillinf-logo.png"
+            src="/skillinf-logo.webp"
             alt="Skillinf"
             width={150}
             height={56}
