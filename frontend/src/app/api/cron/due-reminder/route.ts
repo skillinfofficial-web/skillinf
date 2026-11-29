@@ -54,8 +54,28 @@ export async function GET(req: NextRequest) {
     );
 
     let emailsSent = 0;
+    let emailsFailed = 0;
     let skippedPastEndDate = 0;
     const results: string[] = [];
+
+    type ReminderCat = 'due_tomorrow' | 'due_today' | 'overdue_next_due' | 'overdue';
+    const byCategory: Record<ReminderCat, { needed: number; sent: number; failed: number }> = {
+      due_tomorrow:     { needed: 0, sent: 0, failed: 0 },
+      due_today:        { needed: 0, sent: 0, failed: 0 },
+      overdue_next_due: { needed: 0, sent: 0, failed: 0 },
+      overdue:          { needed: 0, sent: 0, failed: 0 },
+    };
+    const recipients: {
+      email: string;
+      name: string;
+      domain: string;
+      step: number;
+      nextStep?: number;
+      category: ReminderCat;
+      status: 'sent' | 'failed';
+      error?: string;
+      sentAtIST: string;
+    }[] = [];
 
     for (const user of users) {
       const email  = user.email  as string;
@@ -74,12 +94,16 @@ export async function GET(req: NextRequest) {
         continue;
       }
 
+      const category = evalResult.action as ReminderCat;
       const { pendingStep, dueDate, nextStep, nextDueDate, isNextDueToday } = evalResult;
       const updateSet: Record<string, unknown> = {
         lastDueReminderDateIST: todayKey,
         updatedAt: new Date(),
         updatedAtIST: istNow(),
       };
+
+      byCategory[category].needed++;
+      const attemptIST = istNow();
 
       try {
         if (evalResult.action === 'due_tomorrow') {
@@ -131,18 +155,64 @@ export async function GET(req: NextRequest) {
           { $set: updateSet }
         );
         emailsSent++;
+        byCategory[category].sent++;
+        recipients.push({
+          email,
+          name,
+          domain,
+          step: pendingStep,
+          ...(nextStep ? { nextStep } : {}),
+          category,
+          status: 'sent',
+          sentAtIST: attemptIST,
+        });
       } catch (err) {
-        results.push(`ERROR — ${email} | Step ${pendingStep}: ${(err as Error).message}`);
+        const errMsg = (err as Error).message || String(err);
+        emailsFailed++;
+        byCategory[category].failed++;
+        recipients.push({
+          email,
+          name,
+          domain,
+          step: pendingStep,
+          ...(nextStep ? { nextStep } : {}),
+          category,
+          status: 'failed',
+          error: errMsg,
+          sentAtIST: attemptIST,
+        });
+        results.push(`ERROR — ${email} | Step ${pendingStep}: ${errMsg}`);
       }
     }
 
-    console.log(`[due-reminder cron] IST today: ${fmtIST(nowIST)} | emails sent: ${emailsSent} | skipped past endDate: ${skippedPastEndDate}`);
+    // Persist daily run summary + per-student status for backend Email Status module
+    try {
+      await db.collection('due_reminder_runs').insertOne({
+        istDate: todayKey,
+        istToday: fmtIST(nowIST),
+        istTomorrow: fmtIST(tomorrowIST),
+        runAt: new Date(),
+        runAtIST: istNow(),
+        totalNeeded: emailsSent + emailsFailed,
+        sentCount: emailsSent,
+        failedCount: emailsFailed,
+        skippedPastEndDate,
+        byCategory,
+        recipients,
+      });
+    } catch (logErr) {
+      console.warn('[due-reminder cron] Failed to persist run log:', logErr);
+    }
+
+    console.log(`[due-reminder cron] IST today: ${fmtIST(nowIST)} | sent: ${emailsSent} | failed: ${emailsFailed} | skipped past endDate: ${skippedPastEndDate}`);
     return NextResponse.json({
       success: true,
       istToday: fmtIST(nowIST),
       istTomorrow: fmtIST(tomorrowIST),
       emailsSent,
+      emailsFailed,
       skippedPastEndDate,
+      byCategory,
       details: results,
     });
   } catch (err) {

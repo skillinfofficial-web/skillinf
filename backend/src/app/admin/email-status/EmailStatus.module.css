@@ -1,6 +1,6 @@
 .page {
   padding: 32px;
-  max-width: 900px;
+  max-width: 1100px;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -229,9 +229,297 @@
   margin: 0;
 }
 
+/* Daily 8:00 AM Auto-Reminder Tracker */
+.sectionCard {
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sectionHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sectionSub {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin: 4px 0 0;
+}
+.liveRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.liveTotalBadge {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.toggleBtn {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+.toggleBtn:hover { background: #f1f5f9; }
+.skippedNote {
+  font-size: 0.76rem;
+  color: #64748b;
+  margin: -6px 0 0;
+}
+.dateSelect {
+  padding: 8px 12px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f172a;
+  background: #f8fafc;
+  cursor: pointer;
+}
+.datePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.datePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.datePillActive {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+.pillFailDot {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.runSummaryRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.runStat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.runStatLabel {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+.runStatNum {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.runStatMeta {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+.catGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.catMiniCard {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.catMiniLabel {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.catMiniVal {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.catDetailCard {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.catDetailTitle {
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.catDetailNums {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #475569;
+}
+.filterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.filterBtn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filterBtnActive {
+  background: #6366f1;
+  color: #ffffff;
+  border-color: #6366f1;
+}
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+.table th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: top;
+}
+.table tr:last-child td { border-bottom: none; }
+.rowFailed { background: #fffafa; }
+.rowSent { background: #ffffff; }
+.textGreen { color: #16a34a; font-weight: 700; }
+.textRed { color: #dc2626; font-weight: 700; }
+.emailGreen {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 700;
+  word-break: break-all;
+}
+.emailRed {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 700;
+  word-break: break-all;
+}
+.emailNeutral {
+  font-weight: 600;
+  color: #0f172a;
+}
+.statusBadgeSent {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.statusBadgeFail {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.catBadge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.errDetail {
+  margin-top: 4px;
+  font-size: 0.74rem;
+  color: #dc2626;
+}
+.timeCell {
+  white-space: nowrap;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
 /* Mobile */
 @media (max-width: 640px) {
   .page { padding: 20px 16px; gap: 20px; }
   .cardBig { font-size: 1.8rem; }
   .typeLabel { width: 120px; font-size: 0.75rem; }
+  .runStatMeta { margin-left: 0; width: 100%; }
 }

@@ -137,7 +137,7 @@ export async function POST(req: Request) {
 
             <!-- CTA button -->
             <div style="text-align:center;margin-top:24px;">
-              <a href="https://www.skillinf.in/admin-panel"
+              <a href="https://skillinf-backend.onrender.com/admin/linkedin-verify"
                  style="display:inline-block;background:#1565c0;color:#ffffff;text-decoration:none;padding:14px 36px;border-radius:8px;font-size:15px;font-weight:700;letter-spacing:0.3px;">
                 Verify in Admin Panel →
               </a>
