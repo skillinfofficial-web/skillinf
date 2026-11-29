@@ -67,8 +67,31 @@
   font-size: 1.05rem;
   color: var(--secondary-text);
   line-height: 1.75;
-  max-width: 560px;
+  max-width: 580px;
+  margin: 0 auto 28px;
+}
+
+.heroOverview {
+  max-width: 740px;
   margin: 0 auto 36px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px 28px;
+  text-align: justify;
+  text-justify: inter-word;
+  box-shadow: 0 2px 12px rgba(36, 49, 44, 0.04);
+}
+
+.heroOverviewP {
+  font-size: 0.95rem;
+  color: var(--secondary-text);
+  line-height: 1.75;
+  margin: 0 0 12px;
+}
+
+.heroOverviewP:last-child {
+  margin-bottom: 0;
 }
 
 .heroStats {
@@ -291,6 +314,8 @@
   line-height: 1.75;
   padding: 16px 24px 0;
   margin: 0;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 /* Expanded details */
@@ -313,6 +338,8 @@
   color: var(--main-text);
   line-height: 1.65;
   margin: 0;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 /* Card footer */
@@ -620,7 +647,9 @@
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
-  .heroStats { flex-direction: column; gap: 16px; padding: 20px 24px; }
+  .heroOverview { padding: 18px 16px; margin-bottom: 28px; border-radius: 12px; }
+  .heroOverviewP { font-size: 0.9rem; }
+  .heroStats { flex-direction: column; gap: 16px; padding: 20px 24px; width: 100%; max-width: 320px; }
   .heroStatDiv { width: 80px; height: 1px; }
   .cardTop { flex-direction: column; }
   .applyBtnTop { width: 100%; justify-content: center; }

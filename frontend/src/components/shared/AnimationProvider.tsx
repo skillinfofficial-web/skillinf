@@ -62,10 +62,12 @@ function stampAnimations() {
   // Apply img-rev explicitly in JSX only on below-fold images that should animate in.
 
 
-  // CTA buttons → magnetic (skip protected zones)
+  // CTA buttons/links ONLY → magnetic (never stamp on <section>, <div>, <p>, or headings)
   main.querySelectorAll(
-    '[class*="btn"],[class*="Btn"],[class*="Cta"],[class*="cta"],' +
-    '[class*="signUp"],[class*="signup"],[class*="apply"],[class*="Apply"]'
+    'a[class*="btn"],a[class*="Btn"],a[class*="Cta"],a[class*="cta"],' +
+    'a[class*="signUp"],a[class*="signup"],a[class*="apply"],a[class*="Apply"],' +
+    'button[class*="btn"],button[class*="Btn"],button[class*="Cta"],button[class*="cta"],' +
+    'button[class*="apply"],button[class*="Apply"]'
   ).forEach(el => {
     if (isProtected(el)) return;
     if (!el.classList.contains('mag')) el.classList.add('mag');

@@ -148,7 +148,9 @@
 .mvText {
   font-size: 0.95rem;
   color: var(--secondary-text);
-  line-height: 1.7;
+  line-height: 1.75;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 /* ===== How We Help (5 steps) ===== */
@@ -279,8 +281,10 @@
 .offerText {
   font-size: 0.9rem;
   color: var(--secondary-text);
-  line-height: 1.65;
+  line-height: 1.7;
   margin-bottom: 20px;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 .offerLink {
@@ -357,7 +361,9 @@
 .diffText {
   font-size: 0.875rem;
   color: var(--secondary-text);
-  line-height: 1.6;
+  line-height: 1.65;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 /* ===== Who We Serve ===== */
@@ -451,11 +457,15 @@
 .commitText {
   font-size: 0.85rem;
   color: var(--secondary-text);
-  line-height: 1.55;
+  line-height: 1.6;
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 /* ===== CTA Banner ===== */
 .cta {
+  width: 100%;
+  display: block;
   padding: 80px 0;
   background: linear-gradient(135deg, var(--brand-dark) 0%, var(--main-brand) 100%);
   text-align: center;
@@ -512,4 +522,20 @@
 .ctaSecondary:hover {
   border-color: white;
   background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .hero { padding: 44px 0 40px; }
+  .section, .sectionAlt { padding: 52px 0; }
+  .sectionHeader { margin-bottom: 36px; }
+  .mvCard { padding: 26px 20px; }
+  .offerCard { padding: 26px 20px; }
+  .cta { padding: 56px 0; }
+}
+
+@media (max-width: 480px) {
+  .audienceGrid { grid-template-columns: 1fr; }
+  .ctaButtons { flex-direction: column; align-items: stretch; max-width: 320px; margin: 0 auto; }
+  .ctaPrimary, .ctaSecondary { text-align: center; justify-content: center; width: 100%; }
 }
