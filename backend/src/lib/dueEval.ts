@@ -39,7 +39,7 @@ function resolveUserEndIST(user: Record<string, unknown>): Date | null {
 }
 
 export interface LiveEvalResult {
-  action: ReminderCategory | 'skip_past_end_date' | 'none';
+  action: ReminderCategory | 'skip_not_started' | 'skip_past_end_date' | 'none';
   step?: number;
   nextStep?: number;
 }
@@ -53,6 +53,11 @@ export function evaluateStudentLive(
   weeks: { week: number; deadlineDays: number }[],
   nowIST: Date,
 ): LiveEvalResult {
+  const startIST = resolveUserStartIST(user);
+  if (nowIST < startIST) {
+    return { action: 'skip_not_started' };
+  }
+
   const endIST = resolveUserEndIST(user);
   if (endIST && nowIST > endIST) {
     return { action: 'skip_past_end_date' };
@@ -63,7 +68,6 @@ export function evaluateStudentLive(
     return { action: 'none' };
   }
 
-  const startIST = resolveUserStartIST(user);
   let cumulativeDays = 0;
   const dueDates = weeks.map(w => {
     cumulativeDays += w.deadlineDays;

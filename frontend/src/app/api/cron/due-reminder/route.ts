@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
 
     let emailsSent = 0;
     let emailsFailed = 0;
+    let skippedNotStarted = 0;
     let skippedPastEndDate = 0;
     const results: string[] = [];
 
@@ -86,6 +87,10 @@ export async function GET(req: NextRequest) {
 
       const evalResult = evaluateStudentDueReminder(user as Record<string, unknown>, weeks, nowIST);
 
+      if (evalResult.action === 'skip_not_started') {
+        skippedNotStarted++;
+        continue;
+      }
       if (evalResult.action === 'skip_past_end_date') {
         skippedPastEndDate++;
         continue;
@@ -196,6 +201,7 @@ export async function GET(req: NextRequest) {
         totalNeeded: emailsSent + emailsFailed,
         sentCount: emailsSent,
         failedCount: emailsFailed,
+        skippedNotStarted,
         skippedPastEndDate,
         byCategory,
         recipients,
@@ -204,13 +210,14 @@ export async function GET(req: NextRequest) {
       console.warn('[due-reminder cron] Failed to persist run log:', logErr);
     }
 
-    console.log(`[due-reminder cron] IST today: ${fmtIST(nowIST)} | sent: ${emailsSent} | failed: ${emailsFailed} | skipped past endDate: ${skippedPastEndDate}`);
+    console.log(`[due-reminder cron] IST today: ${fmtIST(nowIST)} | sent: ${emailsSent} | failed: ${emailsFailed} | skipped not started: ${skippedNotStarted} | skipped past endDate: ${skippedPastEndDate}`);
     return NextResponse.json({
       success: true,
       istToday: fmtIST(nowIST),
       istTomorrow: fmtIST(tomorrowIST),
       emailsSent,
       emailsFailed,
+      skippedNotStarted,
       skippedPastEndDate,
       byCategory,
       details: results,

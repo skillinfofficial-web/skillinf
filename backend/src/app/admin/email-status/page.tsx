@@ -31,6 +31,7 @@ interface DailyReminderSummary {
   totalNeeded: number;
   sentCount: number;
   failedCount: number;
+  skippedNotStarted?: number;
   skippedPastEndDate: number;
   byCategory: Record<ReminderCategory, CategoryStats>;
   recipients: RecipientLog[];
@@ -59,6 +60,7 @@ interface EmailStats {
   istMonth: string;
   livePending?: {
     totalNeeded: number;
+    skippedNotStarted?: number;
     skippedPastEndDate: number;
     byCategory: Record<ReminderCategory, number>;
     students: LivePendingStudent[];
@@ -269,9 +271,10 @@ export default function EmailStatusPage() {
                   })}
                 </div>
 
-                {livePending.skippedPastEndDate > 0 && (
+                {((livePending.skippedNotStarted ?? 0) > 0 || livePending.skippedPastEndDate > 0) && (
                   <p className={styles.skippedNote}>
-                    Skipped {livePending.skippedPastEndDate} student(s) whose internship end date has already passed.
+                    {(livePending.skippedNotStarted ?? 0) > 0 && `Skipped ${livePending.skippedNotStarted} student(s) whose internship start date has not arrived yet. `}
+                    {livePending.skippedPastEndDate > 0 && `Skipped ${livePending.skippedPastEndDate} student(s) whose internship end date has already passed.`}
                   </p>
                 )}
 
@@ -375,6 +378,10 @@ export default function EmailStatusPage() {
                       <span className={`${styles.runStatNum} ${selectedRun.failedCount > 0 ? styles.textRed : ''}`}>
                         {selectedRun.failedCount}
                       </span>
+                    </div>
+                    <div className={styles.runStat}>
+                      <span className={styles.runStatLabel}>Skipped (Not Started)</span>
+                      <span className={styles.runStatNum}>{selectedRun.skippedNotStarted ?? 0}</span>
                     </div>
                     <div className={styles.runStat}>
                       <span className={styles.runStatLabel}>Skipped (End Date)</span>

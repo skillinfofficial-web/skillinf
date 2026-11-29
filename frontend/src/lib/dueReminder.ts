@@ -273,7 +273,7 @@ export function buildOverdueWarningEmail(
 }
 
 export interface DueEvaluation {
-  action: 'due_tomorrow' | 'due_today' | 'overdue_next_due' | 'overdue' | 'skip_past_end_date' | 'none';
+  action: 'due_tomorrow' | 'due_today' | 'overdue_next_due' | 'overdue' | 'skip_not_started' | 'skip_past_end_date' | 'none';
   pendingStep?: number;
   nextStep?: number;
   isNextDueToday?: boolean;
@@ -291,6 +291,11 @@ export function evaluateStudentDueReminder(
   weeks: { week: number; deadlineDays: number }[],
   nowIST: Date,
 ): DueEvaluation {
+  const startIST = resolveUserStartIST(user);
+  if (nowIST < startIST) {
+    return { action: 'skip_not_started', reason: `Internship starts on ${fmtISTLong(startIST)} (not started yet).` };
+  }
+
   const endIST = resolveUserEndIST(user);
   if (endIST && nowIST > endIST) {
     return { action: 'skip_past_end_date', reason: `Internship endDate (${fmtISTLong(endIST)}) already crossed.` };
@@ -301,7 +306,6 @@ export function evaluateStudentDueReminder(
     return { action: 'none', reason: `Already sent a reminder today (${todayKey}).` };
   }
 
-  const startIST = resolveUserStartIST(user);
   let cumulativeDays = 0;
   const dueDates: Date[] = weeks.map(w => {
     cumulativeDays += w.deadlineDays;

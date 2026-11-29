@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
       courses.map(c => [c.name as string, c.weeks as { week: number; deadlineDays: number }[]])
     );
 
+    let skippedNotStarted = 0;
     let skippedPastEndDate = 0;
     const dueMatchesToday: {
       email: string;
@@ -70,6 +71,10 @@ export async function GET(req: NextRequest) {
       if (!weeks || weeks.length < 4) continue;
 
       const evalResult = evaluateStudentDueReminder(user as Record<string, unknown>, weeks, nowIST);
+      if (evalResult.action === 'skip_not_started') {
+        skippedNotStarted++;
+        continue;
+      }
       if (evalResult.action === 'skip_past_end_date') {
         skippedPastEndDate++;
         continue;
@@ -122,6 +127,7 @@ export async function GET(req: NextRequest) {
       istToday: fmtISTLong(nowIST),
       istTomorrow: fmtISTLong(tomorrowIST),
       verifiedIncompleteStudents: users.length,
+      skippedNotStarted,
       skippedPastEndDate,
       dueMatchesToday,
       sampleVariant: variant,

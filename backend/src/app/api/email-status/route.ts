@@ -32,6 +32,7 @@ interface DailyReminderSummary {
   totalNeeded: number;
   sentCount: number;
   failedCount: number;
+  skippedNotStarted: number;
   skippedPastEndDate: number;
   byCategory: Record<ReminderCategory, CategoryStats>;
   recipients: RecipientLog[];
@@ -119,6 +120,7 @@ export async function GET() {
       overdue: 0,
     };
     let liveTotalNeeded = 0;
+    let liveSkippedNotStarted = 0;
     let liveSkippedPastEndDate = 0;
     const livePendingList: {
       email: string;
@@ -133,6 +135,10 @@ export async function GET() {
       const weeks = courseMap.get(u.domain as string);
       if (!weeks || weeks.length < 4) continue;
       const res = evaluateStudentLive(u as Record<string, unknown>, weeks, nowIST);
+      if (res.action === 'skip_not_started') {
+        liveSkippedNotStarted++;
+        continue;
+      }
       if (res.action === 'skip_past_end_date') {
         liveSkippedPastEndDate++;
         continue;
@@ -167,6 +173,7 @@ export async function GET() {
           totalNeeded: 0,
           sentCount: 0,
           failedCount: 0,
+          skippedNotStarted: (run.skippedNotStarted as number) || 0,
           skippedPastEndDate: (run.skippedPastEndDate as number) || 0,
           byCategory: emptyCategoryMap(),
           recipients: [],
@@ -212,6 +219,7 @@ export async function GET() {
       istMonth: istMonthStr,
       livePending: {
         totalNeeded: liveTotalNeeded,
+        skippedNotStarted: liveSkippedNotStarted,
         skippedPastEndDate: liveSkippedPastEndDate,
         byCategory: liveCounts,
         students: livePendingList,

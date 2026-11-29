@@ -54,10 +54,26 @@ export async function POST(req: Request) {
 
     const db = await getDatabase();
 
-    // 3 — Mark user: paymentDone=true, certificateUnlocked=true
+    // 3 — Mark user: paymentDone=true, certificateUnlocked=true with payment timestamp
+    const now = new Date();
+    const nowIST = now.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: true,
+    });
     await db.collection('users').updateOne(
       { _id: new ObjectId(auth.userId) },
-      { $set: { paymentDone: true, certificateUnlocked: true } },
+      {
+        $set: {
+          paymentDone:         true,
+          certificateUnlocked: true,
+          eCertPaidAt:         now,
+          eCertPaidAtIST:      nowIST,
+          eCertOrderId:        orderId,
+          updatedAt:           now,
+          updatedAtIST:        nowIST,
+        },
+      },
     );
 
     // 4 — Increment usedCount on the offer code (only after confirmed payment)
