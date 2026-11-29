@@ -319,10 +319,14 @@ export default function ApplicationsPage() {
 
     // Search
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
+      const qDigits = q.replace(/\D/g, '');
+      const isPhoneQuery = qDigits.length > 0 && /^[\d\s\-()+]+$/.test(search.trim());
       r = r.filter(u =>
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
+        (u.mobile ?? '').toLowerCase().includes(q) ||
+        (isPhoneQuery && (u.mobile ?? '').replace(/\D/g, '').includes(qDigits)) ||
         u.domain.toLowerCase().includes(q) ||
         (u.college ?? '').toLowerCase().includes(q),
       );
@@ -520,7 +524,7 @@ export default function ApplicationsPage() {
           <Search size={15} className={styles.searchIcon} />
           <input
             className={styles.searchInput}
-            placeholder="Search by name, email, domain or college…"
+            placeholder="Search by name, email, mobile number, domain or college…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
