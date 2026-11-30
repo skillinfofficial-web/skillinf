@@ -181,9 +181,9 @@
 
 /* ── Tabs ────────────────────────────────────────────────────────────────── */
 .tabs {
-  display: flex; gap: 4px; margin-bottom: 20px;
+  display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px;
   background: var(--highlight); border: 1px solid var(--border);
-  border-radius: 12px; padding: 4px; width: fit-content;
+  border-radius: 12px; padding: 4px; width: fit-content; max-width: 100%;
 }
 .tabBtn {
   display: inline-flex; align-items: center; gap: 7px;
@@ -191,6 +191,7 @@
   background: transparent; color: var(--secondary-text);
   font-size: 0.84rem; font-weight: 600; cursor: pointer;
   transition: background 0.18s, color 0.18s;
+  white-space: nowrap;
 }
 .tabBtn:hover { color: var(--main-text); }
 .tabActive { background: #fff; color: var(--brand-dark); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
@@ -201,6 +202,38 @@
   font-size: 0.68rem; font-weight: 800; padding: 0 5px;
 }
 .tabBadgeOrange { background: #f59e0b; }
+
+.collegeCell {
+  font-size: 0.83rem;
+  color: var(--main-text);
+  font-weight: 500;
+  min-width: 140px;
+  max-width: 210px;
+}
+
+.domainChip {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #007a63;
+  background: #e6faf6;
+  border: 1px solid #a7f3d0;
+  border-radius: 100px;
+  padding: 2px 9px;
+}
+
+.emailCell {
+  font-size: 0.82rem;
+  color: var(--secondary-text);
+  word-break: break-word;
+  min-width: 170px;
+}
+
+@media (max-width: 640px) {
+  .tabs { width: 100%; }
+  .tabBtn { padding: 7px 11px; font-size: 0.77rem; flex: 1 1 auto; justify-content: center; }
+}
 
 /* ── Counts row (reused) ─────────────────────────────────────────────────── */
 .countRejected { background: #fdf3f3; color: var(--error); border-color: #f5c2c2; }

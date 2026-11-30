@@ -6,15 +6,19 @@ export interface MailOptions {
   to: string | string[];
   subject: string;
   html: string;
+  text?: string;
+  replyTo?: string;
   type?: string; // optional label for logging/tracking
 }
 
-export async function sendMail({ to, subject, html }: MailOptions) {
+export async function sendMail({ to, subject, html, text, replyTo }: MailOptions) {
   const { data, error } = await resend.emails.send({
-    from: 'Skillinf Notifications <notifications@skillinf.in>',
+    from: 'Skillinf Team <notifications@skillinf.in>',
     to: Array.isArray(to) ? to : [to],
     subject,
     html,
+    ...(text ? { text } : {}),
+    replyTo: replyTo ?? 'support@skillinf.in',
   });
 
   if (error) {

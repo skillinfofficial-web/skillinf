@@ -2,6 +2,28 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getDatabase } from '@/lib/mongodb';
 import { signToken, setAuthCookie } from '@/lib/auth';
+import type { Document } from 'mongodb';
+
+async function verifyUserPassword(user: Document, rawPassword: string): Promise<boolean> {
+  if (typeof user.passwordHash === 'string' && user.passwordHash) {
+    if (await bcrypt.compare(rawPassword, user.passwordHash)) return true;
+  }
+  if (typeof user.password === 'string' && user.password) {
+    return rawPassword === user.password;
+  }
+  // Legacy accounts created before resume verification & custom dashboard passwords
+  if (typeof user.mobileHash === 'string' && user.mobileHash) {
+    return bcrypt.compare(rawPassword, user.mobileHash);
+  }
+  return false;
+}
+
+function unverifiedMessage(user: Document): string {
+  if (user.resumeStatus === 'rejected') {
+    return 'Your resume link needs resubmission. Please check your email and resubmit your Google Drive link with public view permission.';
+  }
+  return 'Your resume verification is still pending. Once verified, you will receive your dashboard login ID and password by email.';
+}
 
 export async function POST(req: Request) {
   try {
@@ -13,6 +35,7 @@ export async function POST(req: Request) {
 
     const db = await getDatabase();
     const emailNorm = email.trim().toLowerCase();
+    const rawPassword = password.trim();
 
     // ── Find ALL enrollments for this email ─────────────────────────────────
     const allUsers = await db.collection('users')
@@ -24,35 +47,75 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'No account found with this email.' }, { status: 401 });
     }
 
-    // ── Verify mobile (password) against the first record ──────────────────
-    const valid = await bcrypt.compare(password.trim(), allUsers[0].mobileHash as string);
-    if (!valid) {
-      return NextResponse.json({ success: false, message: 'Incorrect password. Use your registered mobile number.' }, { status: 401 });
+    // Separate enrollments eligible to sign in (resumeverify === true OR legacy without resumeverify === false)
+    const eligibleUsers = allUsers.filter(u => u.resumeverify !== false);
+    if (eligibleUsers.length === 0) {
+      return NextResponse.json(
+        { success: false, message: unverifiedMessage(allUsers[0]) },
+        { status: 403 },
+      );
     }
 
-    // ── Multiple domains: need user to pick one ─────────────────────────────
-    if (allUsers.length > 1 && !domainId) {
+    // ── If domainId is explicitly picked, verify against that exact record ─
+    if (domainId) {
+      const picked = allUsers.find(u => u._id.toString() === domainId);
+      if (!picked) {
+        return NextResponse.json({ success: false, message: 'Invalid domain selection.' }, { status: 400 });
+      }
+      if (picked.resumeverify === false) {
+        return NextResponse.json({ success: false, message: unverifiedMessage(picked) }, { status: 403 });
+      }
+      const valid = await verifyUserPassword(picked, rawPassword);
+      if (!valid) {
+        const msg = picked.resumeverify === true
+          ? 'Incorrect password. Please use the 10-character password sent in your verification email.'
+          : 'Incorrect password. Use your registered mobile number.';
+        return NextResponse.json({ success: false, message: msg }, { status: 401 });
+      }
+
+      const token = signToken({ userId: picked._id.toString(), email: picked.email as string, name: picked.name as string });
+      const res = NextResponse.json({
+        success: true,
+        message: 'Signed in successfully.',
+        hasJoinedWhatsapp: picked.hasJoinedWhatsapp === true,
+      });
+      setAuthCookie(res, token);
+      return res;
+    }
+
+    // ── Check password against at least one eligible enrollment ─────────────
+    const matchingUsers: Document[] = [];
+    for (const candidate of eligibleUsers) {
+      if (await verifyUserPassword(candidate, rawPassword)) {
+        matchingUsers.push(candidate);
+      }
+    }
+
+    if (matchingUsers.length === 0) {
+      const usesNewPassword = eligibleUsers.some(u => u.resumeverify === true || Boolean(u.passwordHash));
+      const msg = usesNewPassword
+        ? 'Incorrect password. Please use the password sent in your verification email (or your registered mobile number for older accounts).'
+        : 'Incorrect password. Use your registered mobile number.';
+      return NextResponse.json({ success: false, message: msg }, { status: 401 });
+    }
+
+    // ── Multiple verified domains: need user to pick one ────────────────────
+    if (matchingUsers.length > 1) {
       return NextResponse.json({
         success: false,
         requireDomainSelect: true,
         message: 'You have multiple domain enrollments. Please select which internship to sign into.',
-        domains: allUsers.map(u => ({
+        domains: matchingUsers.map(u => ({
           id:     u._id.toString(),
           domain: u.domain as string,
         })),
       }, { status: 200 });
     }
 
-    // ── Pick the correct user record ────────────────────────────────────────
-    let user = allUsers[0];
-    if (domainId) {
-      const picked = allUsers.find(u => u._id.toString() === domainId);
-      if (!picked) return NextResponse.json({ success: false, message: 'Invalid domain selection.' }, { status: 400 });
-      user = picked;
-    }
-
+    // ── Single verified domain ──────────────────────────────────────────────
+    const user = matchingUsers[0];
     const token = signToken({ userId: user._id.toString(), email: user.email as string, name: user.name as string });
-    const res   = NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       message: 'Signed in successfully.',
       hasJoinedWhatsapp: user.hasJoinedWhatsapp === true,

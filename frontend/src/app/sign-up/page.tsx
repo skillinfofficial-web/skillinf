@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -20,31 +20,86 @@ const FALLBACK_DOMAINS = [
   'Automation',
 ];
 
+function isValidHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const [isChangeDomain, setIsChangeDomain] = useState(false);
 
+  // Resume resubmission mode (?resubmit=<userId>)
+  const [resubmitId,         setResubmitId]         = useState<string | null>(null);
+  const [previousResumeLink, setPreviousResumeLink] = useState<string>('');
+  const [prefillLoading,     setPrefillLoading]     = useState(false);
+  const [prefillFatalError,  setPrefillFatalError]  = useState('');
+
   const [form, setForm] = useState({
     name: '', email: '', mobileNumber: '', domain: '',
-    startDate: '', referralCode: '', collegeUniversity: '',
+    startDate: '', referralCode: '', collegeUniversity: '', resumeLink: '',
   });
-  const [error,        setError]        = useState('');
-  const [loading,      setLoading]      = useState(false);
-  const [success,      setSuccess]      = useState(false);
-  const [successMsg,   setSuccessMsg]   = useState('');
-  const [isAdditional, setIsAdditional] = useState(false);
+  const [error,         setError]         = useState('');
+  const [loading,       setLoading]       = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+
+  // 4-second confirmation popup state
+  const [popupOpen,      setPopupOpen]      = useState(false);
+  const [popupIsResubmit, setPopupIsResubmit] = useState(false);
+  const [countdown,      setCountdown]      = useState(4);
+  const redirectTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownTimerRef  = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Dynamic domains state
   const [domains,        setDomains]        = useState<string[]>(FALLBACK_DOMAINS);
   const [domainsLoading, setDomainsLoading] = useState(true);
 
-  // Read ?addDomain=1 and ?ref= from URL without useSearchParams (avoids Suspense requirement)
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current)  clearTimeout(redirectTimerRef.current);
+      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+    };
+  }, []);
+
+  // Read ?addDomain=1, ?ref=, and ?resubmit= from URL without useSearchParams
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('addDomain') === '1') setIsChangeDomain(true);
     const refParam = params.get('ref');
     if (refParam) setForm(prev => ({ ...prev, referralCode: refParam }));
+
+    const resubmitParam = params.get('resubmit')?.trim();
+    if (resubmitParam) {
+      setResubmitId(resubmitParam);
+      setPrefillLoading(true);
+      setTermsAccepted(true);
+      fetch(`/api/auth/resume-resubmit?id=${encodeURIComponent(resubmitParam)}`, { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) {
+            setPrefillFatalError(d.message || 'Invalid or expired resubmission link.');
+            return;
+          }
+          const u = d.user;
+          setForm({
+            name:              u.name ?? '',
+            collegeUniversity: u.collegeUniversity ?? '',
+            email:             u.email ?? '',
+            mobileNumber:      u.mobileNumber ?? '',
+            domain:            u.domain ?? '',
+            startDate:         u.startDate ?? '',
+            referralCode:      u.referralCode ?? '',
+            resumeLink:        '',
+          });
+          setPreviousResumeLink(u.resumeLink ?? '');
+        })
+        .catch(() => setPrefillFatalError('Failed to load your details. Please try again.'))
+        .finally(() => setPrefillLoading(false));
+    }
   }, []);
 
   // Fetch domains dynamically from admin-managed list
@@ -53,13 +108,11 @@ export default function SignUpPage() {
       .then((r) => r.json())
       .then((d) => {
         if (d.success && d.domains && d.domains.length > 0) {
-          // API returns objects { name } — extract to string[]
           const names = d.domains.map((x: { name: string } | string) =>
             typeof x === 'string' ? x : x.name
           );
           setDomains(names);
         }
-        // If API fails or returns empty, keep the FALLBACK_DOMAINS
       })
       .catch(() => {
         // Silently keep fallback domains on network error
@@ -78,31 +131,62 @@ export default function SignUpPage() {
     return d.toISOString().split('T')[0];
   };
 
-  /** Today's date as yyyy-mm-dd (minimum selectable start date) */
-  const todayStr = () => new Date().toISOString().split('T')[0];
-
   const computedEndDate = addDays(form.startDate, 30);
+
+  const startFourSecondRedirect = (targetUrl: string, isResubmit: boolean) => {
+    setPopupIsResubmit(isResubmit);
+    setCountdown(4);
+    setPopupOpen(true);
+
+    if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+    if (redirectTimerRef.current)  clearTimeout(redirectTimerRef.current);
+
+    countdownTimerRef.current = setInterval(() => {
+      setCountdown(prev => (prev > 1 ? prev - 1 : 1));
+    }, 1000);
+
+    redirectTimerRef.current = setTimeout(() => {
+      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+      router.push(targetUrl);
+    }, 4000);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!form.name.trim())              { setError('Full Name is required.'); return; }
+    if (!form.collegeUniversity.trim()) { setError('College / University name is required.'); return; }
+    if (!form.email.trim())             { setError('Email ID is required.'); return; }
+    if (!/^\d{10}$/.test(form.mobileNumber.trim())) { setError('Enter a valid 10-digit mobile number.'); return; }
+    if (!form.domain)                   { setError('Please select a course domain.'); return; }
+    if (!form.resumeLink.trim())        { setError('Resume Drive link is required.'); return; }
+    if (!isValidHttpUrl(form.resumeLink)) { setError('Please enter a valid Resume Drive link starting with https://.'); return; }
+    if (!form.startDate)                { setError('Start Date is required.'); return; }
     if (!termsAccepted) {
       setError('Please accept the Terms & Conditions and Privacy Policy to continue.');
       return;
     }
+
     setLoading(true);
     try {
-      const res  = await fetch('/api/auth/register', {
+      const endpoint = resubmitId ? '/api/auth/resume-resubmit' : '/api/auth/register';
+      const payload  = resubmitId ? { ...form, userId: resubmitId } : form;
+
+      const res  = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!data.success) { setError(data.message); return; }
-      setIsAdditional(!!data.isAdditional);
-      setSuccessMsg(data.message || 'Account created successfully!');
-      setSuccess(true);
-      setTimeout(() => router.push('/sign-in'), 3000);
+      if (!data.success) { setError(data.message || 'Submission failed.'); return; }
+
+      const uidParam = encodeURIComponent(data.userId || resubmitId || '');
+      const nextUrl = resubmitId && data.hasJoinedWhatsapp
+        ? '/'
+        : `/join-whatsapp?from=signup&uid=${uidParam}`;
+
+      startFourSecondRedirect(nextUrl, !!resubmitId);
     } catch {
       setError('Something went wrong. Please try again.');
     } finally {
@@ -110,8 +194,31 @@ export default function SignUpPage() {
     }
   };
 
+  const isResubmitMode = Boolean(resubmitId);
+
   return (
     <div className={styles.page}>
+      {/* ── 4-Second Submission Confirmation Popup ── */}
+      {popupOpen && (
+        <div className={styles.popupOverlay} role="dialog" aria-modal="true" aria-labelledby="signup-popup-title">
+          <div className={styles.popupCard}>
+            <div className={styles.popupIconWrap}>✓</div>
+            <h2 id="signup-popup-title" className={styles.popupTitle}>
+              {popupIsResubmit ? 'Resume Link Resubmitted!' : 'Submission Completed!'}
+            </h2>
+            <p className={styles.popupText}>
+              Now your submission is done. The <strong>Skillinf verification team</strong> will verify your resume and send an email to you regarding your selection for this internship process. Thank you!
+            </p>
+            <div className={styles.popupTimerBar}>
+              <div className={styles.popupTimerFill} />
+            </div>
+            <p className={styles.popupCountdown}>
+              Redirecting in {countdown}s…
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ── Brand bar ── */}
       <div className={styles.brand}>
         <Link href="/" className={styles.logoWrap} aria-label="Skillinf Home">
@@ -132,38 +239,62 @@ export default function SignUpPage() {
         <div className={styles.card}>
           <div className={styles.cardHead}>
             <h1 className={styles.title}>
-              {isChangeDomain ? 'Add Another Domain' : 'Create your Skillinf account'}
+              {isResubmitMode
+                ? 'Resubmit Your Resume Link'
+                : isChangeDomain
+                  ? 'Add Another Domain'
+                  : 'Create your Skillinf account'}
             </h1>
             <h2 className={styles.sub}>
-              {isChangeDomain
-                ? 'Enroll in a new internship domain using your existing email and mobile number'
-                : 'Join thousands of students building real skills'}
+              {isResubmitMode
+                ? 'Update your Resume Drive link with public view permission and resubmit below'
+                : isChangeDomain
+                  ? 'Enroll in a new internship domain using your existing email and mobile number'
+                  : 'Join thousands of students building real skills'}
             </h2>
           </div>
 
-          {/* ── Multi-domain info banner ── */}
-          <div className={styles.multiDomainBanner}>
-            <span className={styles.mdbIcon}>*</span>
-            <div>
-              <p className={styles.mdbTitle}>Multiple Domain Internships Supported!</p>
-              <p className={styles.mdbText}>
-                One person can do multiple domain internships with the same email ID and password.
-                Each domain gets a separate dashboard and certificate.
-              </p>
+          {!isResubmitMode && (
+            <div className={styles.multiDomainBanner}>
+              <span className={styles.mdbIcon}>*</span>
+              <div>
+                <p className={styles.mdbTitle}>Multiple Domain Internships Supported!</p>
+                <p className={styles.mdbText}>
+                  One person can do multiple domain internships with the same email ID.
+                  Each domain gets a separate dashboard and certificate.
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
-          {success ? (
-            <div className={`${styles.successBox} ${isAdditional ? styles.successBoxMulti : ''}`}>
-              <span className={styles.successIcon}>{isAdditional ? "+" : "Done"}</span>
-              <p>{successMsg}</p>
+          {isResubmitMode && !prefillLoading && !prefillFatalError && (
+            <div className={styles.resubmitBanner}>
+              <div>
+                <p className={styles.resubmitBannerTitle}>Resume Link Action Required</p>
+                <p style={{ margin: 0 }}>
+                  Your application details are prefilled below. Please paste a working Google Drive resume link with <strong>Anyone with the link (Viewer)</strong> permission in the highlighted box and click Resubmit.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {prefillLoading ? (
+            <div className={styles.successBox}>
+              <p>Loading your application details…</p>
+            </div>
+          ) : prefillFatalError ? (
+            <div className={styles.errorBox}>
+              {prefillFatalError}{' '}
+              <Link href="/sign-in" className={styles.link}>Go to Sign In</Link>
             </div>
           ) : (
             <form onSubmit={submit} className={styles.form} noValidate>
               {error && <div className={styles.errorBox}>{error}</div>}
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="su-name">Full Name</label>
+                <label className={styles.label} htmlFor="su-name">
+                  Full Name <span className={styles.req}>*</span>
+                </label>
                 <input id="su-name" className={styles.input} type="text" placeholder="Arun Kumar"
                   value={form.name} onChange={update('name')} required autoComplete="name" />
                 <p className={styles.fieldNote}>Note: This name will be printed on your certificate. Please enter your correct full name.</p>
@@ -171,23 +302,25 @@ export default function SignUpPage() {
 
               <div className={styles.field}>
                 <label className={styles.label} htmlFor="su-college">
-                  College / University <span className={styles.hint}>(optional)</span>
+                  College / University <span className={styles.req}>*</span>
                 </label>
                 <input id="su-college" className={styles.input} type="text"
                   placeholder="e.g. Anna University"
                   value={form.collegeUniversity} onChange={update('collegeUniversity')}
-                  autoComplete="organization" />
+                  required autoComplete="organization" />
               </div>
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="su-email">Email ID</label>
+                <label className={styles.label} htmlFor="su-email">
+                  Email ID <span className={styles.req}>*</span>
+                </label>
                 <input id="su-email" className={styles.input} type="email" placeholder="arun@example.com"
                   value={form.email} onChange={update('email')} required autoComplete="email" />
               </div>
 
               <div className={styles.field}>
                 <label className={styles.label} htmlFor="su-mobile">
-                  Mobile Number <span className={styles.hint}>(used as your sign-in password)</span>
+                  Mobile Number <span className={styles.req}>*</span>
                 </label>
                 <input id="su-mobile" className={styles.input} type="tel" placeholder="10-digit number"
                   value={form.mobileNumber} onChange={update('mobileNumber')} required
@@ -195,7 +328,9 @@ export default function SignUpPage() {
               </div>
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="su-domain">Course Domain</label>
+                <label className={styles.label} htmlFor="su-domain">
+                  Course Domain <span className={styles.req}>*</span>
+                </label>
                 <select id="su-domain" className={styles.select} value={form.domain}
                   onChange={update('domain')} required disabled={domainsLoading}>
                   <option value="">
@@ -204,9 +339,42 @@ export default function SignUpPage() {
                   {domains.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
+
+              {/* ── Resume Drive Link (below Course Domain) ── */}
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="su-resume">
+                  Resume Drive Link <span className={styles.req}>*</span>
+                </label>
+                <input
+                  id="su-resume"
+                  className={`${styles.input} ${isResubmitMode ? styles.inputHighlightRed : ''}`}
+                  type="url"
+                  placeholder="https://drive.google.com/file/d/..."
+                  value={form.resumeLink}
+                  onChange={update('resumeLink')}
+                  required
+                  autoFocus={isResubmitMode}
+                  autoComplete="url"
+                />
+                {isResubmitMode ? (
+                  <p className={styles.resubmitFieldNote}>
+                    Please check that this Google Drive link has public view permission (&ldquo;Anyone with the link can view&rdquo;) before submitting.
+                    {previousResumeLink && (
+                      <span className={styles.resubmitPrevLink}>Previous link: {previousResumeLink}</span>
+                    )}
+                  </p>
+                ) : (
+                  <p className={styles.fieldNote}>
+                    Note: Before uploading the link, please check once that the link has public view permission (Anyone with the link can view).
+                  </p>
+                )}
+              </div>
+
               <div className={styles.dateRow}>
                 <div className={styles.field}>
-                  <label className={styles.label} htmlFor="su-start">Start Date</label>
+                  <label className={styles.label} htmlFor="su-start">
+                    Start Date <span className={styles.req}>*</span>
+                  </label>
                   <input id="su-start" className={styles.input} type="date"
                     value={form.startDate} onChange={update('startDate')}
                     required />
@@ -251,7 +419,13 @@ export default function SignUpPage() {
               </div>
 
               <button id="su-submit" className={styles.submitBtn} type="submit" disabled={loading || !termsAccepted}>
-                {loading ? 'Enrolling...' : isChangeDomain ? 'Enroll in New Domain' : 'Create Account'}
+                {loading
+                  ? (isResubmitMode ? 'Resubmitting…' : 'Submitting…')
+                  : isResubmitMode
+                    ? 'Resubmit Resume & Application'
+                    : isChangeDomain
+                      ? 'Enroll in New Domain'
+                      : 'Create Account'}
               </button>
             </form>
           )}

@@ -18,8 +18,8 @@ export async function GET() {
       .filter(u => u._id.toString() !== auth.userId)
       .map(u => ({ id: u._id.toString(), domain: u.domain as string }));
 
-    // Return user doc without the bcrypt hash — mobileNumber (plain) is kept for payment prefill
-    const { mobileHash: _mh, ...safeUser } = user;
+    // Return user doc without bcrypt hashes / password — mobileNumber (plain) is kept for payment prefill
+    const { mobileHash: _mh, passwordHash: _ph, password: _pw, ...safeUser } = user;
     return NextResponse.json({ 
       success: true, 
       user: { ...safeUser, _id: safeUser._id.toString() },

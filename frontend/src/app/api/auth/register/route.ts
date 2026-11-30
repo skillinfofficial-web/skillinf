@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getDatabase } from '@/lib/mongodb';
 import { istTimestamps } from '@/lib/ist';
+import { generateStudentPassword } from '@/lib/studentPassword';
 
 const FALLBACK_DOMAINS = [
-  'AI & Machine Learning','Data Science','Web Development','Full Stack Development',
-  'Python Development','Data Analytics','Cloud Computing','Cybersecurity','UI/UX Design','Automation',
+  'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
+  'Python Development', 'Data Analytics', 'Cloud Computing', 'Cybersecurity', 'UI/UX Design', 'Automation',
 ];
 
 function genReferralCode(): string {
@@ -15,20 +16,35 @@ function genReferralCode(): string {
   return code;
 }
 
+function isValidHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
   try {
-    const { name, email, mobileNumber, domain, startDate, referralCode, collegeUniversity } = await req.json();
+    const {
+      name, email, mobileNumber, domain, startDate,
+      referralCode, collegeUniversity, resumeLink,
+    } = await req.json();
 
     // endDate is always fixed: startDate + 30 days (internship duration)
     const endDateObj = startDate ? new Date(startDate) : new Date();
     endDateObj.setDate(endDateObj.getDate() + 30);
     const endDate = endDateObj.toISOString().split('T')[0];
 
-    if (!name?.trim())         return err('Name is required.');
-    if (!email?.trim())        return err('Email is required.');
-    if (!mobileNumber?.trim()) return err('Mobile number is required.');
-    if (!domain)               return err('Please select a domain.');
-    if (!startDate)            return err('Start date is required.');
+    if (!name?.trim())              return err('Name is required.');
+    if (!collegeUniversity?.trim()) return err('College / University name is required.');
+    if (!email?.trim())             return err('Email is required.');
+    if (!mobileNumber?.trim())      return err('Mobile number is required.');
+    if (!domain)                    return err('Please select a domain.');
+    if (!resumeLink?.trim())        return err('Resume Drive link is required.');
+    if (!isValidHttpUrl(resumeLink)) return err('Please enter a valid Resume Drive link (starting with https://).');
+    if (!startDate)                 return err('Start date is required.');
     if (!/^\d{10}$/.test(mobileNumber.trim())) return err('Enter a valid 10-digit mobile number.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return err('Enter a valid email address.');
 
@@ -79,27 +95,37 @@ export async function POST(req: Request) {
       } while (++attempts < 10);
     }
 
+    const finalName = existingUser ? (existingUser.name as string) : name.trim();
+    const generatedPassword = generateStudentPassword(finalName, mobileNumber.trim());
+    const passwordHash = await bcrypt.hash(generatedPassword, 12);
+
     const now = new Date();
     const nowISTStr = now.toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata',
       day: '2-digit', month: 'short', year: 'numeric',
       hour: '2-digit', minute: '2-digit', hour12: true,
     });
-    await db.collection('users').insertOne({
-      name:                existingUser ? (existingUser.name as string) : name.trim(),
+
+    const result = await db.collection('users').insertOne({
+      name:                finalName,
       email:               emailNorm,
       mobileNumber:        mobileNumber.trim(),
       mobileHash,
+      password:            generatedPassword,
+      passwordHash,
       domain,
       startDate,
       endDate,
-      collegeUniversity:   collegeUniversity?.trim() || null,
+      collegeUniversity:   collegeUniversity.trim(),
+      resumeLink:          resumeLink.trim(),
+      resumeverify:        false,
+      resumeStatus:        'pending',
       myReferralCode,
       referredBy,
       linkedinVerified:    false as boolean | 'pending',
       linkedinPostUrl:     null as string | null,
       steps:               { step1: false, step2: false, step3: false, step4: false },
-      submissions:         { step1: null as string|null, step2: null as string|null, step3: null as string|null, step4: null as string|null },
+      submissions:         { step1: null as string | null, step2: null as string | null, step3: null as string | null, step4: null as string | null },
       certificateUnlocked: false,
       paymentDone:         false,
       hasJoinedWhatsapp:   false,
@@ -113,9 +139,11 @@ export async function POST(req: Request) {
     const isAdditional = !!existingUser;
     return NextResponse.json({
       success: true,
+      userId: result.insertedId.toString(),
+      hasJoinedWhatsapp: existingUser?.hasJoinedWhatsapp === true,
       message: isAdditional
-        ? `Successfully enrolled in ${domain}! Sign in and select your domain.`
-        : 'Account created successfully.',
+        ? `Successfully submitted for ${domain}! Our team will verify your resume and email you.`
+        : 'Submission received successfully.',
       isAdditional,
     }, { status: 201 });
 

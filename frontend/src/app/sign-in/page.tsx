@@ -163,7 +163,7 @@ export default function SignInPage() {
 
               <div className={styles.field}>
                 <label className={styles.label} htmlFor="si-password">
-                  Password <span className={styles.hint}>(your registered mobile number)</span>
+                  Password <span className={styles.hint}>(sent in your verification email)</span>
                 </label>
                 <input id="si-password" className={styles.input} type="password" placeholder="••••••••••"
                   value={form.password} onChange={update('password')} required autoComplete="current-password" />

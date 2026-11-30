@@ -20,7 +20,7 @@ export const ALL_PAGES = [
   { key: 'announcement',        label: 'Announcement Bar',       path: '/admin/announcement' },
   { key: 'applications',        label: 'Applications',           path: '/admin/applications' },
   { key: 'e-certificate',       label: 'E-Certificate',          path: '/admin/e-certificate' },
-  { key: 'linkedin-verify',     label: 'LinkedIn Verify',        path: '/admin/linkedin-verify' },
+  { key: 'linkedin-verify',     label: 'Verification',           path: '/admin/linkedin-verify' },
   { key: 'physical-certs',      label: 'Physical Certificates',  path: '/admin/physical-certificates' },
   { key: 'payments',            label: 'Payments',               path: '/admin/payments' },
   { key: 'referrals',           label: 'Referrals',              path: '/admin/referrals' },

@@ -1,10 +1,17 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { CheckCircle2, XCircle, Link2, Loader2, AlertCircle, ExternalLink, FolderOpen, ChevronDown, ChevronUp, Search, Phone, Mail, Send } from 'lucide-react';
+import { CheckCircle2, XCircle, Link2, Loader2, AlertCircle, ExternalLink, FolderOpen, ChevronDown, ChevronUp, Search, Phone, Mail, Send, FileText } from 'lucide-react';
 import styles from './LinkedInVerify.module.css';
 
 /* ── Types ─────────────────────────────────────────────────────────────────── */
+interface ResumeRecord {
+  _id: string; userId: string; name: string; email: string;
+  mobileNumber?: string; collegeUniversity: string; domain: string;
+  resumeLink: string; resumeverify: boolean;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string | null; updatedAt: string | null;
+}
 interface LinkedInRecord {
   _id: string; userId: string; name: string; email: string;
   linkedinUrl: string; status: 'pending' | 'approved' | 'rejected';
@@ -29,13 +36,23 @@ interface PersonGroup {
   pendingCount: number;
 }
 
+const resStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+const resStatusClass = { pending: 'pending', approved: 'approved', rejected: 'rejected' };
 const liStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 const liStatusClass = { pending: 'pending', approved: 'approved', rejected: 'rejected' };
 const prStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 const prStatusClass = { pending: 'pending', approved: 'approved', rejected: 'rejected' };
 
 export default function LinkedInVerifyPage() {
-  const [tab, setTab] = useState<'linkedin' | 'projects'>('linkedin');
+  const [tab, setTab] = useState<'resume' | 'linkedin' | 'projects'>('resume');
+
+  /* ── Resume Verification state ── */
+  const [resumeRecords, setResumeRecords] = useState<ResumeRecord[]>([]);
+  const [resLoading,    setResLoading]    = useState(true);
+  const [resError,      setResError]      = useState('');
+  const [resActionMsg,  setResActionMsg]  = useState<{ id: string; msg: string; ok: boolean } | null>(null);
+  const [resBusyId,     setResBusyId]     = useState<string | null>(null);
+  const [resSearch,     setResSearch]     = useState('');
 
   /* ── LinkedIn state ── */
   const [records,   setRecords]   = useState<LinkedInRecord[]>([]);
@@ -65,6 +82,14 @@ export default function LinkedInVerifyPage() {
   const [rejectResult,  setRejectResult]  = useState<{ ok: boolean; msg: string } | null>(null);
 
   /* ── Loaders ── */
+  const loadResume = () => {
+    setResLoading(true); setResError('');
+    fetch('/api/resume-verify', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => { if (d.success) setResumeRecords(d.records); else setResError(d.message); })
+      .catch(() => setResError('Network error.'))
+      .finally(() => setResLoading(false));
+  };
   const loadLi = () => {
     setLiLoading(true); setLiError('');
     fetch('/api/linkedin-verify')
@@ -82,7 +107,7 @@ export default function LinkedInVerifyPage() {
       .finally(() => setPrLoading(false));
   };
 
-  useEffect(() => { loadLi(); loadPr(); }, []);
+  useEffect(() => { loadResume(); loadLi(); loadPr(); }, []);
 
   /* ── Group reviews by email ── */
   const personGroups = useMemo<PersonGroup[]>(() => {
@@ -124,6 +149,21 @@ export default function LinkedInVerifyPage() {
       p.domain.toLowerCase().includes(q)
     );
   }, [personGroups, prSearch]);
+
+  /* ── Resume verification action ── */
+  const resumeAct = async (record: ResumeRecord, action: 'verify' | 'unverify') => {
+    setResBusyId(record._id); setResActionMsg(null);
+    try {
+      const res = await fetch('/api/resume-verify', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: record.userId, action }),
+      });
+      const data = await res.json();
+      setResActionMsg({ id: record._id, msg: data.message, ok: data.success });
+      if (data.success) loadResume();
+    } catch { setResActionMsg({ id: record._id, msg: 'Network error.', ok: false }); }
+    finally { setResBusyId(null); }
+  };
 
   /* ── LinkedIn action ── */
   const liAct = async (record: LinkedInRecord, action: 'verify' | 'unverify') => {
@@ -183,7 +223,21 @@ export default function LinkedInVerifyPage() {
     ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     : '—';
 
+  const pendingResume = resumeRecords.filter(r => r.status === 'pending').length;
   const pendingPr = reviews.filter(r => r.status === 'pending').length;
+
+  // Resume search filter
+  const filteredResumeRecords = useMemo(() => {
+    if (!resSearch.trim()) return resumeRecords;
+    const q = resSearch.toLowerCase();
+    return resumeRecords.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.email.toLowerCase().includes(q) ||
+      r.collegeUniversity.toLowerCase().includes(q) ||
+      r.domain.toLowerCase().includes(q) ||
+      (r.mobileNumber ?? '').toLowerCase().includes(q)
+    );
+  }, [resumeRecords, resSearch]);
 
   // LinkedIn search filter
   const filteredRecords = liSearch.trim()
@@ -260,12 +314,20 @@ export default function LinkedInVerifyPage() {
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>Verifications &amp; Reviews</h1>
-          <p className={styles.description}>Manage LinkedIn post verifications and student project submissions.</p>
+          <p className={styles.description}>Manage student resume verifications, LinkedIn post verifications, and project submissions.</p>
         </div>
       </header>
 
       {/* ── Tabs ── */}
       <div className={styles.tabs}>
+        <button
+          id="tab-resume"
+          className={`${styles.tabBtn} ${tab === 'resume' ? styles.tabActive : ''}`}
+          onClick={() => setTab('resume')}
+        >
+          <FileText size={15} /> Resume Verification
+          {pendingResume > 0 && <span className={styles.tabBadge}>{pendingResume}</span>}
+        </button>
         <button
           id="tab-linkedin"
           className={`${styles.tabBtn} ${tab === 'linkedin' ? styles.tabActive : ''}`}
@@ -285,6 +347,181 @@ export default function LinkedInVerifyPage() {
           {pendingPr > 0 && <span className={`${styles.tabBadge} ${styles.tabBadgeOrange}`}>{pendingPr}</span>}
         </button>
       </div>
+
+      {/* ══════════════════ RESUME VERIFICATION TAB ══════════════════ */}
+      {tab === 'resume' && (
+        <>
+          <div className={styles.liSearchRow}>
+            <div className={styles.liSearchWrap}>
+              <Search size={15} className={styles.liSearchIcon} />
+              <input
+                type="text"
+                id="resume-search"
+                className={styles.liSearchInput}
+                placeholder="Search by student name, email, college or domain…"
+                value={resSearch}
+                onChange={e => setResSearch(e.target.value)}
+              />
+              {resSearch && (
+                <button className={styles.liSearchClear} onClick={() => setResSearch('')}>✕</button>
+              )}
+            </div>
+          </div>
+          <div className={styles.counts}>
+            <span className={styles.countPill}>{resumeRecords.filter(r => r.status === 'pending').length} Pending</span>
+            <span className={`${styles.countPill} ${styles.countApproved}`}>{resumeRecords.filter(r => r.status === 'approved').length} Verified</span>
+            <span className={`${styles.countPill} ${styles.countRejected}`}>{resumeRecords.filter(r => r.status === 'rejected').length} Resubmit Requested</span>
+            {resSearch.trim() && (
+              <span className={styles.countPill} style={{ background: '#f0fdf4', color: '#166534', borderColor: '#bbf7d0' }}>
+                {filteredResumeRecords.length} found
+              </span>
+            )}
+          </div>
+
+          {resLoading && <div className={styles.stateBox}><Loader2 size={26} className={styles.spinner} /><p>Loading…</p></div>}
+          {resError && !resLoading && <div className={`${styles.stateBox} ${styles.errorBox}`}><AlertCircle size={22} /><p>{resError}</p></div>}
+          {!resLoading && !resError && resumeRecords.length === 0 && (
+            <div className={styles.stateBox}>
+              <FileText size={40} className={styles.emptyIcon} />
+              <p className={styles.emptyTitle}>No resume submissions yet</p>
+              <p className={styles.emptyHint}>Resume Drive links submitted during sign-up will appear here for verification.</p>
+            </div>
+          )}
+          {!resLoading && !resError && resumeRecords.length > 0 && filteredResumeRecords.length === 0 && (
+            <div className={styles.stateBox}>
+              <Search size={36} className={styles.emptyIcon} />
+              <p className={styles.emptyTitle}>No matching resume records</p>
+              <p className={styles.emptyHint}>No submissions match &ldquo;{resSearch}&rdquo;.</p>
+            </div>
+          )}
+          {!resLoading && !resError && filteredResumeRecords.length > 0 && (
+            <>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead><tr>
+                    <th>Student Name</th><th>College Name</th><th>Email ID</th><th>Resume Drive Link</th><th>Status</th><th>Actions</th>
+                  </tr></thead>
+                  <tbody>
+                    {filteredResumeRecords.map(rec => (
+                      <tr key={rec._id} className={styles.row}>
+                        <td className={styles.studentCell}>
+                          <p className={styles.studentName}>{rec.name}</p>
+                          <span className={styles.domainChip}>{rec.domain}</span>
+                        </td>
+                        <td className={styles.collegeCell}>{rec.collegeUniversity}</td>
+                        <td className={styles.emailCell}>{rec.email}</td>
+                        <td className={styles.urlCell}>
+                          {rec.resumeLink ? (
+                            <>
+                              <a href={rec.resumeLink} target="_blank" rel="noreferrer" className={styles.urlLink}>
+                                <ExternalLink size={13} /> Open Resume
+                              </a>
+                              <p className={styles.urlText}>{rec.resumeLink}</p>
+                            </>
+                          ) : (
+                            <span className={styles.dateNa}>—</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`${styles.statusBadge} ${styles[resStatusClass[rec.status]]}`}>
+                            {resStatusLabel[rec.status]}
+                          </span>
+                        </td>
+                        <td className={styles.actionsCell}>
+                          <button
+                            id={`verify-resume-${rec._id}`}
+                            className={`${styles.btn} ${styles.verifyBtn}`}
+                            onClick={() => resumeAct(rec, 'verify')}
+                            disabled={resBusyId === rec._id || rec.status === 'approved'}
+                          >
+                            {resBusyId === rec._id ? <Loader2 size={14} className={styles.btnSpinner} /> : <CheckCircle2 size={14} />} Verify
+                          </button>
+                          <button
+                            id={`unverify-resume-${rec._id}`}
+                            className={`${styles.btn} ${styles.rejectBtn}`}
+                            onClick={() => resumeAct(rec, 'unverify')}
+                            disabled={resBusyId === rec._id || rec.status === 'rejected'}
+                          >
+                            {resBusyId === rec._id ? <Loader2 size={14} className={styles.btnSpinner} /> : <XCircle size={14} />} Unverify
+                          </button>
+                          {resActionMsg?.id === rec._id && (
+                            <p className={`${styles.actionFeedback} ${resActionMsg.ok ? styles.feedbackOk : styles.feedbackErr}`}>
+                              {resActionMsg.msg}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.cardList}>
+                {filteredResumeRecords.map(rec => (
+                  <div key={rec._id} className={styles.card}>
+                    <div className={styles.cardHeader}>
+                      <div>
+                        <p className={styles.cardName}>{rec.name}</p>
+                        <span className={styles.domainChip}>{rec.domain}</span>
+                      </div>
+                      <span className={`${styles.statusBadge} ${styles[resStatusClass[rec.status]]}`}>
+                        {resStatusLabel[rec.status]}
+                      </span>
+                    </div>
+                    <div className={styles.cardRows}>
+                      <div className={styles.cardRow}>
+                        <span className={styles.cardRowLabel}>Email</span>
+                        <span className={styles.cardRowValue}>{rec.email}</span>
+                      </div>
+                      <div className={styles.cardRow}>
+                        <span className={styles.cardRowLabel}>College</span>
+                        <span className={styles.cardRowValue}>{rec.collegeUniversity}</span>
+                      </div>
+                      <div className={styles.cardRow}>
+                        <span className={styles.cardRowLabel}>Resume</span>
+                        <span className={styles.cardRowValue}>
+                          {rec.resumeLink ? (
+                            <a href={rec.resumeLink} target="_blank" rel="noreferrer" className={styles.urlLink}>
+                              <ExternalLink size={12} /> Open Resume
+                            </a>
+                          ) : '—'}
+                        </span>
+                      </div>
+                      {rec.createdAt && (
+                        <div className={styles.cardRow}>
+                          <span className={styles.cardRowLabel}>Applied</span>
+                          <span className={styles.cardRowValue}>{fmtDate(rec.createdAt)}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className={styles.cardActions}>
+                      <button
+                        className={`${styles.btn} ${styles.verifyBtn}`}
+                        onClick={() => resumeAct(rec, 'verify')}
+                        disabled={resBusyId === rec._id || rec.status === 'approved'}
+                      >
+                        {resBusyId === rec._id ? <Loader2 size={14} className={styles.btnSpinner} /> : <CheckCircle2 size={14} />} Verify
+                      </button>
+                      <button
+                        className={`${styles.btn} ${styles.rejectBtn}`}
+                        onClick={() => resumeAct(rec, 'unverify')}
+                        disabled={resBusyId === rec._id || rec.status === 'rejected'}
+                      >
+                        {resBusyId === rec._id ? <Loader2 size={14} className={styles.btnSpinner} /> : <XCircle size={14} />} Unverify
+                      </button>
+                    </div>
+                    {resActionMsg?.id === rec._id && (
+                      <p className={`${styles.actionFeedback} ${resActionMsg.ok ? styles.feedbackOk : styles.feedbackErr}`}>
+                        {resActionMsg.msg}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
 
       {/* ══════════════════ LINKEDIN TAB ══════════════════ */}
       {tab === 'linkedin' && (

@@ -196,9 +196,17 @@
   user-select: none;
 }
 
-/* Mobile */
+/* Mobile & Tablet */
+@media (max-width: 768px) {
+  .main { padding: 28px 14px 48px; }
+  .card { padding: 30px 24px; }
+}
+
 @media (max-width: 480px) {
-  .card    { padding: 28px 20px; }
+  .brand   { padding: 12px 16px; }
+  .main    { padding: 20px 12px 40px; }
+  .card    { padding: 24px 18px; border-radius: 14px; }
+  .title   { font-size: 1.2rem; }
   .dateRow { grid-template-columns: 1fr; }
 }
 
@@ -227,7 +235,7 @@
   line-height: 1.6;
 }
 
-/* Certificate name notice */
+/* Certificate name & resume link notice */
 .fieldNote {
   margin: 5px 0 0;
   font-size: 0.74rem;
@@ -237,5 +245,159 @@
   border-radius: 7px;
   padding: 5px 10px;
   line-height: 1.4;
+}
+
+.req {
+  color: #dc2626;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+/* Red highlighted input for resume link resubmission */
+.inputHighlightRed {
+  border: 2px solid #dc2626 !important;
+  background: #fff5f5 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+}
+.inputHighlightRed:focus {
+  border-color: #b91c1c !important;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22) !important;
+  background: #ffffff !important;
+}
+
+.resubmitBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fef2f2;
+  border: 1.5px solid #fca5a5;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin-bottom: 18px;
+  color: #991b1b;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.resubmitBannerTitle {
+  font-weight: 800;
+  color: #b91c1c;
+  margin: 0 0 2px;
+  font-size: 0.86rem;
+}
+
+.resubmitFieldNote {
+  margin: 5px 0 0;
+  font-size: 0.75rem;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  padding: 6px 10px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.resubmitPrevLink {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  color: #7f1d1d;
+  word-break: break-all;
+}
+
+/* ── 4-Second Submission Confirmation Popup ────────────────── */
+.popupOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.2s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.popupCard {
+  background: #ffffff;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 20px;
+  max-width: 440px;
+  width: 100%;
+  padding: 32px 26px 26px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 122, 99, 0.2);
+  animation: popUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes popUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.popupIconWrap {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  background: #e6faf6;
+  border: 2px solid #00b894;
+  color: #007a63;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  font-weight: 800;
+}
+
+.popupTitle {
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 10px;
+}
+
+.popupText {
+  font-size: 0.9rem;
+  color: #334155;
+  line-height: 1.6;
+  margin: 0 0 18px;
+}
+
+.popupTimerBar {
+  width: 100%;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.popupTimerFill {
+  height: 100%;
+  background: linear-gradient(90deg, #00b894, #007a63);
+  border-radius: 999px;
+  animation: drainBar 4s linear forwards;
+}
+@keyframes drainBar {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+.popupCountdown {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #007a63;
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .popupCard { padding: 26px 18px 22px; border-radius: 16px; }
+  .popupTitle { font-size: 1.1rem; }
+  .popupText  { font-size: 0.85rem; }
 }
 
