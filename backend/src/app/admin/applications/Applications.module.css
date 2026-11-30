@@ -285,6 +285,7 @@
   display: inline-block; font-size: 0.62rem; font-weight: 800;
   padding: 1px 6px; border-radius: 100px;
 }
+.stepNumRv   { background: #ccfbf1; color: #0f766e; }
 .stepNumLi   { background: #dbeafe; color: #1d4ed8; }
 .stepNumStep { background: #ede9fe; color: #6d28d9; }
 .stepNumEcert { background: #d1fae5; color: #065f46; }

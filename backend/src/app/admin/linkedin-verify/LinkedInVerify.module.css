@@ -1,4 +1,4 @@
-.page { padding: 32px 24px 60px; max-width: 1100px; margin: 0 auto; }
+.page { padding: 32px 24px 60px; max-width: 1100px; width: 100%; box-sizing: border-box; margin: 0 auto; overflow-x: hidden; }
 
 /* Header */
 .header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
@@ -13,11 +13,12 @@
 .countApproved { background: #e6faf6; color: #007a63; border-color: #a3e6d8; }
 
 /* Search bar */
-.liSearchRow { margin-bottom: 16px; display: flex; align-items: center; }
-.liSearchWrap { position: relative; display: flex; align-items: center; width: 100%; max-width: 440px; }
+.liSearchRow { margin-bottom: 16px; display: flex; align-items: center; max-width: 100%; }
+.liSearchWrap { position: relative; display: flex; align-items: center; width: 100%; max-width: 440px; min-width: 0; box-sizing: border-box; }
 .liSearchIcon { position: absolute; left: 12px; color: var(--secondary-text); pointer-events: none; }
 .liSearchInput {
   width: 100%;
+  box-sizing: border-box;
   padding: 9px 36px 9px 36px;
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -112,31 +113,35 @@
 .feedbackErr { color: #c0334d; }
 
 /* Mobile card layout */
-.cardList { display: none; flex-direction: column; gap: 12px; }
+.cardList { display: none; flex-direction: column; gap: 12px; width: 100%; max-width: 100%; min-width: 0; }
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 16px 18px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 2px 8px rgba(36,49,44,0.05);
 }
 
 .cardHeader {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  margin-bottom: 12px; gap: 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  margin-bottom: 12px; gap: 8px; width: 100%; min-width: 0;
 }
-.cardName  { font-size: 0.95rem; font-weight: 700; color: var(--main-text); }
-.cardEmail { font-size: 0.78rem; color: var(--secondary-text); margin-top: 2px; }
+.cardHeader > div { min-width: 0; flex: 1 1 160px; }
+.cardName  { font-size: 0.95rem; font-weight: 700; color: var(--main-text); overflow-wrap: anywhere; }
+.cardEmail { font-size: 0.78rem; color: var(--secondary-text); margin-top: 2px; overflow-wrap: anywhere; word-break: break-word; }
 
-.cardRows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-.cardRow  { display: flex; align-items: flex-start; gap: 10px; font-size: 0.85rem; }
+.cardRows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; min-width: 0; }
+.cardRow  { display: flex; align-items: flex-start; gap: 10px; font-size: 0.85rem; min-width: 0; flex-wrap: wrap; }
 .cardRowLabel {
-  min-width: 60px; font-size: 0.72rem; font-weight: 700;
+  min-width: 60px; flex-shrink: 0; font-size: 0.72rem; font-weight: 700;
   color: var(--secondary-text); text-transform: uppercase;
   letter-spacing: 0.04em; padding-top: 1px;
 }
-.cardRowValue { flex: 1; color: var(--main-text); font-weight: 500; word-break: break-all; }
+.cardRowValue { flex: 1 1 160px; min-width: 0; color: var(--main-text); font-weight: 500; overflow-wrap: anywhere; word-break: break-word; }
 
 .cardActions { display: flex; gap: 8px; }
 
@@ -170,10 +175,10 @@
 }
 
 @media (max-width: 480px) {
-  .page { padding: 12px 10px 40px; }
-  .header { flex-direction: column; align-items: flex-start; }
+  .page { padding: 8px 2px 36px; }
+  .header { flex-direction: column; align-items: flex-start; margin-bottom: 18px; }
   .counts { width: 100%; }
-  .card   { padding: 12px 12px; border-radius: 12px; }
+  .card   { padding: 14px 12px; border-radius: 12px; }
   .cardHeader { margin-bottom: 10px; }
   .cardRowLabel { min-width: 54px; }
 }
@@ -183,7 +188,7 @@
 .tabs {
   display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px;
   background: var(--highlight); border: 1px solid var(--border);
-  border-radius: 12px; padding: 4px; width: fit-content; max-width: 100%;
+  border-radius: 12px; padding: 4px; width: fit-content; max-width: 100%; box-sizing: border-box;
 }
 .tabBtn {
   display: inline-flex; align-items: center; gap: 7px;

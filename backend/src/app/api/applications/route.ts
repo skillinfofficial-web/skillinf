@@ -10,6 +10,7 @@ export async function GET() {
       .project({
         name: 1, email: 1, domain: 1,
         mobileNumber: 1,
+        resumeverify: 1,
         linkedinVerified: 1,
         steps: 1,
         paymentDone: 1,
@@ -31,6 +32,7 @@ export async function GET() {
         mobile:           u.mobileNumber ?? '',
         domain:           u.domain ?? '—',
         college:          u.collegeUniversity ?? null,
+        resumeVerified:   u.resumeverify === true,
         linkedinVerified: u.linkedinVerified === true,
         step1:            u.steps?.step1 === true,
         step2:            u.steps?.step2 === true,

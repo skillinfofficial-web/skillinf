@@ -14,6 +14,7 @@ interface UserRecord {
   mobile: string;
   domain: string;
   college: string | null;
+  resumeVerified: boolean;
   linkedinVerified: boolean;
   step1: boolean;
   step2: boolean;
@@ -27,6 +28,7 @@ interface UserRecord {
 }
 
 const STEPS = [
+  { key: 'resumeVerified',   label: 'Resume\nVerified' },
   { key: 'linkedinVerified', label: 'LinkedIn\nVerified' },
   { key: 'step1',            label: 'Step 1\nDone' },
   { key: 'step2',            label: 'Step 2\nDone' },
@@ -39,6 +41,7 @@ const STEPS = [
 type StepKey = (typeof STEPS)[number]['key'];
 
 const FILTER_OPTIONS: { key: StepKey; label: string; notKey?: StepKey }[] = [
+  { key: 'resumeVerified',   label: 'Resume Verified',      notKey: 'linkedinVerified' },
   { key: 'linkedinVerified', label: 'LinkedIn Verified',    notKey: 'step1'            },
   { key: 'step1',            label: 'Step 1 Only',          notKey: 'step2'            },
   { key: 'step2',            label: 'Step 2 Only',          notKey: 'step3'            },
@@ -50,13 +53,13 @@ const FILTER_OPTIONS: { key: StepKey; label: string; notKey?: StepKey }[] = [
 
 function isOnlyRegistered(u: UserRecord) {
   return (
-    !u.linkedinVerified &&
+    !u.resumeVerified && !u.linkedinVerified &&
     !u.step1 && !u.step2 && !u.step3 && !u.step4 &&
     !u.eCertPaid && !u.physicalCertPaid
   );
 }
 
-const STEP_COLORS = ['#0a66c2', '#7c3aed', '#7c3aed', '#7c3aed', '#7c3aed', '#00b894', '#f59e0b'];
+const STEP_COLORS = ['#0d9488', '#0a66c2', '#7c3aed', '#7c3aed', '#7c3aed', '#7c3aed', '#00b894', '#f59e0b'];
 
 function ProgressTick({ done, index }: { done: boolean; index: number }) {
   return (
@@ -161,7 +164,7 @@ function downloadExcel(users: UserRecord[]) {
 /* ── Shared user table row ─────────────────────────────────────── */
 function UserRow({ u, showTime }: { u: UserRecord; showTime: boolean }) {
   const done = progressCount(u);
-  const pct  = Math.round((done / 7) * 100);
+  const pct  = Math.round((done / STEPS.length) * 100);
   return (
     <tr className={styles.row}>
       <td className={styles.tdStudent}>
@@ -213,7 +216,7 @@ function UserRow({ u, showTime }: { u: UserRecord; showTime: boolean }) {
               background: pct === 100 ? '#00b894' : pct >= 70 ? '#7c3aed' : '#3b82f6',
             }} />
           </div>
-          <span className={styles.progLabel}>{done}/7</span>
+          <span className={styles.progLabel}>{done}/{STEPS.length}</span>
         </div>
       </td>
       {STEPS.map((s, i) => (
@@ -238,8 +241,8 @@ function TableHead() {
         {STEPS.map((s, i) => (
           <th key={s.key} className={styles.thCheck}>
             <span className={styles.stepLabel} style={{ whiteSpace: 'pre-line' }}>{s.label}</span>
-            <span className={`${styles.stepNum} ${i === 0 ? styles.stepNumLi : i < 5 ? styles.stepNumStep : i === 5 ? styles.stepNumEcert : styles.stepNumPhys}`}>
-              {i === 0 ? 'LI' : i < 5 ? i : i === 5 ? '₹E' : '₹P'}
+            <span className={`${styles.stepNum} ${i === 0 ? styles.stepNumRv : i === 1 ? styles.stepNumLi : i < 6 ? styles.stepNumStep : i === 6 ? styles.stepNumEcert : styles.stepNumPhys}`}>
+              {i === 0 ? 'RV' : i === 1 ? 'LI' : i < 6 ? i - 1 : i === 6 ? '₹E' : '₹P'}
             </span>
           </th>
         ))}
@@ -382,6 +385,7 @@ export default function ApplicationsPage() {
   const stats = useMemo(() => ({
     total:         filtered.length,
     registered:    filtered.filter(isOnlyRegistered).length,
+    rvVerified:    filtered.filter(u => u.resumeVerified).length,
     liVerified:    filtered.filter(u => u.linkedinVerified).length,
     step1Done:     filtered.filter(u => u.step1).length,
     step2Done:     filtered.filter(u => u.step2).length,
@@ -506,6 +510,7 @@ export default function ApplicationsPage() {
           <div className={styles.statDivider} />
           <div className={styles.statItem}><span className={styles.statNum} style={{ color: '#94a3b8' }}>{stats.registered}</span><span className={styles.statLbl}>Only Registered</span></div>
           <div className={styles.statDivider} />
+          <div className={styles.statItem}><span className={styles.statNum} style={{ color: '#0d9488' }}>{stats.rvVerified}</span><span className={styles.statLbl}>Resume Verified</span></div>
           <div className={styles.statItem}><span className={styles.statNum} style={{ color: '#0a66c2' }}>{stats.liVerified}</span><span className={styles.statLbl}>LI Verified</span></div>
           <div className={styles.statDivider} />
           <div className={styles.statItem}><span className={styles.statNum} style={{ color: '#7c3aed' }}>{stats.step1Done}</span><span className={styles.statLbl}>Step 1</span></div>
@@ -616,7 +621,7 @@ export default function ApplicationsPage() {
               <div className={styles.cardList}>
                 {filtered.map(u => {
                   const done = progressCount(u);
-                  const pct  = Math.round((done / 7) * 100);
+                  const pct  = Math.round((done / STEPS.length) * 100);
                   return (
                     <div key={u.id} className={styles.card}>
                       <div className={styles.cardTop}>
@@ -638,7 +643,7 @@ export default function ApplicationsPage() {
                             background: pct === 100 ? '#00b894' : pct >= 70 ? '#7c3aed' : '#3b82f6',
                           }} />
                         </div>
-                        <span className={styles.progLabel}>{done}/7</span>
+                        <span className={styles.progLabel}>{done}/{STEPS.length}</span>
                       </div>
                       <div className={styles.cardTicks}>
                         {STEPS.map((s, i) => {
@@ -667,7 +672,7 @@ export default function ApplicationsPage() {
         <div className={styles.clusters}>
           {grouped.map(({ month, users }) => {
             const isOpen = openMonths.has(month);
-            const completedInCluster = users.filter(u => progressCount(u) === 7).length;
+            const completedInCluster = users.filter(u => progressCount(u) === STEPS.length).length;
 
             return (
               <div key={month} className={styles.cluster}>
@@ -705,7 +710,7 @@ export default function ApplicationsPage() {
                     <div className={styles.cardList}>
                       {users.map(u => {
                         const done = progressCount(u);
-                        const pct  = Math.round((done / 7) * 100);
+                        const pct  = Math.round((done / STEPS.length) * 100);
                         return (
                           <div key={u.id} className={styles.card}>
                             <div className={styles.cardTop}>
@@ -732,7 +737,7 @@ export default function ApplicationsPage() {
                                   background: pct === 100 ? '#00b894' : pct >= 70 ? '#7c3aed' : '#3b82f6',
                                 }} />
                               </div>
-                              <span className={styles.progLabel}>{done}/7</span>
+                              <span className={styles.progLabel}>{done}/{STEPS.length}</span>
                             </div>
                             <div className={styles.cardTicks}>
                               {STEPS.map((s, i) => {

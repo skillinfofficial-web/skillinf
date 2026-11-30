@@ -2,10 +2,15 @@
 .adminContainer {
   display: flex;
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 .adminContent {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   margin-left: 260px;
   padding: 36px 40px;
   min-height: 100vh;
@@ -16,6 +21,7 @@
 @media (max-width: 1024px) and (min-width: 769px) {
   .adminContent {
     margin-left: 72px;
+    padding: 28px 24px;
   }
 }
 
@@ -23,7 +29,7 @@
 @media (max-width: 768px) {
   .adminContent {
     margin-left: 0;
-    padding: 24px 20px;
-    padding-top: calc(60px + 24px);
+    padding: 16px 12px;
+    padding-top: calc(60px + 16px);
   }
 }
