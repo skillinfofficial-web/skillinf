@@ -19,34 +19,47 @@ const ALLOWED_PATHS = [
 // which connects to the same MongoDB database.
 const BACKEND_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://skillinf-backend.onrender.com';
 
-export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+// Isolate-level 30s cache so every navigation does not block waiting on Render
+let cachedMaintenance: { value: boolean; expiresAt: number } | null = null;
+const CACHE_TTL_MS = 30_000;
 
-  // Always allow admin, maintenance page itself, and internal Next.js/API paths
-  if (ALLOWED_PATHS.some(p => pathname.startsWith(p))) {
-    return NextResponse.next();
+async function isMaintenanceModeEnabled(): Promise<boolean> {
+  const now = Date.now();
+  if (cachedMaintenance && now < cachedMaintenance.expiresAt) {
+    return cachedMaintenance.value;
   }
 
   try {
-    // Fetch site settings from the backend (Render) — avoids Cloudflare
-    // Worker self-reference restriction when calling the same-origin API.
     const res = await fetch(`${BACKEND_URL}/api/site-settings`, {
       headers: { 'cache-control': 'no-store' },
-      // 3-second timeout so a slow Render cold-start doesn't block every request
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(1500),
     });
 
     if (res.ok) {
       const data = await res.json();
-      if (data?.settings?.maintenanceMode === true) {
-        const maintenanceUrl = request.nextUrl.clone();
-        maintenanceUrl.pathname = '/maintenance';
-        return NextResponse.redirect(maintenanceUrl);
-      }
+      const val = data?.settings?.maintenanceMode === true;
+      cachedMaintenance = { value: val, expiresAt: now + CACHE_TTL_MS };
+      return val;
     }
   } catch {
-    // If the backend is unreachable, fail-open (let traffic through)
-    // so a backend outage never takes down the frontend
+    // Fail-open if backend is unreachable or cold-starting
+    cachedMaintenance = { value: false, expiresAt: now + 10_000 };
+  }
+
+  return false;
+}
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (ALLOWED_PATHS.some(p => pathname.startsWith(p))) {
+    return NextResponse.next();
+  }
+
+  if (await isMaintenanceModeEnabled()) {
+    const maintenanceUrl = request.nextUrl.clone();
+    maintenanceUrl.pathname = '/maintenance';
+    return NextResponse.redirect(maintenanceUrl);
   }
 
   return NextResponse.next();
@@ -54,6 +67,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon|icon|apple-touch-icon).*)',
+    '/((?!_next/static|_next/image|favicon|icon|apple-touch-icon|robots\\.txt|sitemap\\.xml|maintenance|sign-in|admin|api/).*)',
   ],
 };

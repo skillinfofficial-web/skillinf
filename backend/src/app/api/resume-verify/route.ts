@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { sendMail } from '@/lib/mailer';
 import { generateStudentPassword } from '@/lib/studentPassword';
+import { hashSecret } from '@/lib/passwordHash';
 
 export const dynamic = 'force-dynamic';
 
@@ -137,7 +137,7 @@ export async function PATCH(req: NextRequest) {
 
     if (action === 'verify') {
       const plainPassword = generateStudentPassword(studentName, mobileNumber);
-      const passwordHash  = await bcrypt.hash(plainPassword, 12);
+      const passwordHash  = await hashSecret(plainPassword);
 
       await db.collection('users').updateOne(
         { _id: objId },

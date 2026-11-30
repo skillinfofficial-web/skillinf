@@ -10,10 +10,10 @@ const mongoOptions: MongoClientOptions = {
   maxPoolSize: 1,
   minPoolSize: 0,              // Release idle connections immediately
   maxIdleTimeMS: 5_000,
-  waitQueueTimeoutMS: 10_000,
-  connectTimeoutMS: 10_000,
-  socketTimeoutMS: 45_000,
-  serverSelectionTimeoutMS: 10_000,
+  waitQueueTimeoutMS: 5_000,
+  connectTimeoutMS: 5_000,
+  socketTimeoutMS: 30_000,
+  serverSelectionTimeoutMS: 5_000,
   serverApi: {
     version: ServerApiVersion.v1,
     strict: false,
@@ -31,7 +31,10 @@ function getClientPromise(): Promise<MongoClient> {
   }
   if (!_clientPromise) {
     const client = new MongoClient(uri, mongoOptions);
-    _clientPromise = client.connect();
+    _clientPromise = client.connect().catch((err) => {
+      _clientPromise = null;
+      throw err;
+    });
   }
   return _clientPromise;
 }

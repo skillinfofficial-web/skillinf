@@ -1,19 +1,30 @@
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 import { getDatabase } from '@/lib/mongodb';
 import { signToken, setAuthCookie } from '@/lib/auth';
+import { hashSecret, isLegacyBcryptHash, verifySecret } from '@/lib/passwordHash';
 import type { Document } from 'mongodb';
 
-async function verifyUserPassword(user: Document, rawPassword: string): Promise<boolean> {
+async function verifyUserPassword(
+  user: Document,
+  rawPassword: string,
+  cache: Map<string, boolean>,
+): Promise<boolean> {
+  const checkHash = async (hash: string): Promise<boolean> => {
+    if (cache.has(hash)) return cache.get(hash)!;
+    const ok = await verifySecret(rawPassword, hash);
+    cache.set(hash, ok);
+    return ok;
+  };
+
   if (typeof user.passwordHash === 'string' && user.passwordHash) {
-    if (await bcrypt.compare(rawPassword, user.passwordHash)) return true;
+    if (await checkHash(user.passwordHash)) return true;
   }
   if (typeof user.password === 'string' && user.password) {
     return rawPassword === user.password;
   }
   // Legacy accounts created before resume verification & custom dashboard passwords
   if (typeof user.mobileHash === 'string' && user.mobileHash) {
-    return bcrypt.compare(rawPassword, user.mobileHash);
+    return checkHash(user.mobileHash);
   }
   return false;
 }
@@ -23,6 +34,34 @@ function unverifiedMessage(user: Document): string {
     return 'Your resume link needs resubmission. Please check your email and resubmit your Google Drive link with public view permission.';
   }
   return 'Your resume verification is still pending. Once verified, you will receive your dashboard login ID and password by email.';
+}
+
+async function upgradeLegacyHashesIfNeeded(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  user: Document,
+  rawPassword: string,
+): Promise<void> {
+  try {
+    const updates: Record<string, string> = {};
+    if (typeof user.passwordHash === 'string' && isLegacyBcryptHash(user.passwordHash)) {
+      updates.passwordHash = await hashSecret(rawPassword);
+    }
+    if (
+      user.resumeverify === undefined &&
+      typeof user.mobileHash === 'string' &&
+      isLegacyBcryptHash(user.mobileHash)
+    ) {
+      updates.mobileHash = await hashSecret(rawPassword);
+    }
+    if (Object.keys(updates).length > 0) {
+      await db.collection('users').updateMany(
+        { email: user.email, ...(updates.mobileHash ? { mobileHash: user.mobileHash } : {}) },
+        { $set: updates },
+      );
+    }
+  } catch {
+    // Non-blocking optimization
+  }
 }
 
 export async function POST(req: Request) {
@@ -36,10 +75,28 @@ export async function POST(req: Request) {
     const db = await getDatabase();
     const emailNorm = email.trim().toLowerCase();
     const rawPassword = password.trim();
+    const hashCache = new Map<string, boolean>();
 
     // ── Find ALL enrollments for this email ─────────────────────────────────
     const allUsers = await db.collection('users')
-      .find({ email: emailNorm })
+      .find(
+        { email: emailNorm },
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            email: 1,
+            domain: 1,
+            mobileHash: 1,
+            password: 1,
+            passwordHash: 1,
+            resumeverify: 1,
+            resumeStatus: 1,
+            hasJoinedWhatsapp: 1,
+            createdAt: 1,
+          },
+        },
+      )
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -65,7 +122,7 @@ export async function POST(req: Request) {
       if (picked.resumeverify === false) {
         return NextResponse.json({ success: false, message: unverifiedMessage(picked) }, { status: 403 });
       }
-      const valid = await verifyUserPassword(picked, rawPassword);
+      const valid = await verifyUserPassword(picked, rawPassword, hashCache);
       if (!valid) {
         const msg = picked.resumeverify === true
           ? 'Incorrect password. Please use the 10-character password sent in your verification email.'
@@ -73,6 +130,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: msg }, { status: 401 });
       }
 
+      await upgradeLegacyHashesIfNeeded(db, picked, rawPassword);
       const token = signToken({ userId: picked._id.toString(), email: picked.email as string, name: picked.name as string });
       const res = NextResponse.json({
         success: true,
@@ -83,10 +141,10 @@ export async function POST(req: Request) {
       return res;
     }
 
-    // ── Check password against at least one eligible enrollment ─────────────
+    // ── Check password against eligible enrollments (cached per distinct hash)
     const matchingUsers: Document[] = [];
     for (const candidate of eligibleUsers) {
-      if (await verifyUserPassword(candidate, rawPassword)) {
+      if (await verifyUserPassword(candidate, rawPassword, hashCache)) {
         matchingUsers.push(candidate);
       }
     }
@@ -114,6 +172,7 @@ export async function POST(req: Request) {
 
     // ── Single verified domain ──────────────────────────────────────────────
     const user = matchingUsers[0];
+    await upgradeLegacyHashesIfNeeded(db, user, rawPassword);
     const token = signToken({ userId: user._id.toString(), email: user.email as string, name: user.name as string });
     const res = NextResponse.json({
       success: true,

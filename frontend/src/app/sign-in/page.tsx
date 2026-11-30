@@ -33,10 +33,22 @@ export default function SignInPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: {
+        success?: boolean;
+        message?: string;
+        requireDomainSelect?: boolean;
+        domains?: DomainOption[];
+        hasJoinedWhatsapp?: boolean;
+      } = {};
+      try { data = JSON.parse(text); } catch {
+        setError('Server timed out or returned an unexpected response. Please try again.');
+        setLoading(false);
+        return;
+      }
 
       // Multiple domains — show picker
-      if (data.requireDomainSelect) {
+      if (data.requireDomainSelect && data.domains) {
         setDomainOptions(data.domains);
         setSelectingDomain(true);
         setLoading(false);
@@ -44,7 +56,7 @@ export default function SignInPage() {
       }
 
       if (!data.success) {
-        setError(data.message);
+        setError(data.message || 'Sign in failed.');
         if (res.status === 401 && data.message?.includes('No account')) setNoAcct(true);
         setLoading(false);
         return;
@@ -66,8 +78,14 @@ export default function SignInPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, domainId: selectedDomainId }),
       });
-      const data = await res.json();
-      if (!data.success) { setError(data.message); setLoading(false); return; }
+      const text = await res.text();
+      let data: { success?: boolean; message?: string; hasJoinedWhatsapp?: boolean } = {};
+      try { data = JSON.parse(text); } catch {
+        setError('Server timed out or returned an unexpected response. Please try again.');
+        setLoading(false);
+        return;
+      }
+      if (!data.success) { setError(data.message || 'Sign in failed.'); setLoading(false); return; }
       router.push(data.hasJoinedWhatsapp ? '/dashboard' : '/join-whatsapp');
     } catch {
       setError('Something went wrong. Please try again.');

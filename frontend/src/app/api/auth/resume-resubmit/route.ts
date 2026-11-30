@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { generateStudentPassword } from '@/lib/studentPassword';
+import { hashSecret, isLegacyBcryptHash } from '@/lib/passwordHash';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
@@ -135,9 +135,13 @@ export async function POST(req: Request) {
 
     const cleanName = name.trim();
     const cleanMobile = mobileNumber.trim();
-    const mobileHash = await bcrypt.hash(cleanMobile, 12);
+    const existingMobileHash = typeof existing.mobileHash === 'string' ? existing.mobileHash : '';
+    const mobileHash =
+      existing.mobileNumber === cleanMobile && existingMobileHash && !isLegacyBcryptHash(existingMobileHash)
+        ? existingMobileHash
+        : await hashSecret(cleanMobile);
     const generatedPassword = generateStudentPassword(cleanName, cleanMobile);
-    const passwordHash = await bcrypt.hash(generatedPassword, 12);
+    const passwordHash = await hashSecret(generatedPassword);
 
     const now = new Date();
     const nowISTStr = now.toLocaleString('en-IN', {

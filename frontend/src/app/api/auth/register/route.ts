@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 import { getDatabase } from '@/lib/mongodb';
 import { istTimestamps } from '@/lib/ist';
 import { generateStudentPassword } from '@/lib/studentPassword';
+import { hashSecret, isLegacyBcryptHash, verifySecret } from '@/lib/passwordHash';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
@@ -77,11 +77,13 @@ export async function POST(req: Request) {
     let mobileHash: string;
 
     if (existingUser) {
-      const mobileMatches = await bcrypt.compare(mobileNumber.trim(), existingUser.mobileHash as string);
+      const mobileMatches = await verifySecret(mobileNumber.trim(), (existingUser.mobileHash as string) ?? '');
       if (!mobileMatches) return err('This email is registered with a different mobile number.', 401);
-      mobileHash = existingUser.mobileHash as string;
+      mobileHash = isLegacyBcryptHash((existingUser.mobileHash as string) ?? '')
+        ? await hashSecret(mobileNumber.trim())
+        : (existingUser.mobileHash as string);
     } else {
-      mobileHash = await bcrypt.hash(mobileNumber.trim(), 12);
+      mobileHash = await hashSecret(mobileNumber.trim());
     }
 
     // Reuse code for same user, generate new for first-time
@@ -97,7 +99,7 @@ export async function POST(req: Request) {
 
     const finalName = existingUser ? (existingUser.name as string) : name.trim();
     const generatedPassword = generateStudentPassword(finalName, mobileNumber.trim());
-    const passwordHash = await bcrypt.hash(generatedPassword, 12);
+    const passwordHash = await hashSecret(generatedPassword);
 
     const now = new Date();
     const nowISTStr = now.toLocaleString('en-IN', {

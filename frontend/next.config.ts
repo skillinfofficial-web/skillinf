@@ -11,9 +11,9 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      /* ── Static pages — cache at Cloudflare CDN for 1 hour ── */
+      /* ── Static & client-shell pages — cache at Cloudflare CDN for 1 hour ── */
       {
-        source: '/:path(about|terms|privacy-policy|careers|services|services/website|services/ai-automation|services/ui-ux-design|services/3d-design)',
+        source: '/:path(about|terms|privacy-policy|careers|sign-in|sign-up|join-whatsapp|verify-certificate|services|services/website|services/ai-automation|services/ui-ux-design|services/3d-design)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
         ],
