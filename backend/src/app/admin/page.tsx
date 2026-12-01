@@ -168,7 +168,6 @@ interface EmailStatus {
 interface CatalogHealth {
   domainsCount:            number;
   companyInternshipsCount: number;
-  batchesCount:            number;
   openCareersCount:        number;
   totalCareersCount:       number;
   eventCertsCount:         number;
@@ -1384,10 +1383,6 @@ export default function AdminDashboard() {
                 <Link href="/admin/domains" className={styles.catalogTile}>
                   <span className={styles.catalogNum}>{fmtNum(data.catalogHealth.domainsCount)}</span>
                   <span className={styles.catalogLbl}>Domains</span>
-                </Link>
-                <Link href="/admin/batches" className={styles.catalogTile}>
-                  <span className={styles.catalogNum}>{fmtNum(data.catalogHealth.batchesCount)}</span>
-                  <span className={styles.catalogLbl}>Batches</span>
                 </Link>
                 <Link href="/admin/programs" className={styles.catalogTile}>
                   <span className={styles.catalogNum}>{fmtNum(data.catalogHealth.programsCount)}</span>

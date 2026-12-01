@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, AlertCircle } from 'lucide-react';
 import CompanyInternshipForm from '@/components/CompanyInternshipForm';
-import styles from '../../../add/add.module.css';
+import styles from '../../companyInternshipPage.module.css';
 
 interface WeekData {
   week: number;

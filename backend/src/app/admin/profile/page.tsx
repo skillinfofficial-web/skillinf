@@ -18,8 +18,8 @@ interface Credential {
 
 /* ── Page content groups for the permission selector ───────────────────── */
 const PAGE_GROUPS: { title: string; keys: string[] }[] = [
-  { title: 'Main',       keys: ['dashboard', 'add-content'] },
-  { title: 'Content',    keys: ['internships', 'programs', 'projects', 'company-internships', 'domains', 'batches', 'platforms', 'announcement'] },
+  { title: 'Main',       keys: ['dashboard'] },
+  { title: 'Content',    keys: ['programs', 'projects', 'company-internships', 'domains', 'platforms', 'announcement'] },
   { title: 'Management', keys: ['applications', 'e-certificate', 'linkedin-verify', 'physical-certs', 'payments', 'referrals', 'email-status', 'offer-codes'] },
 ];
 

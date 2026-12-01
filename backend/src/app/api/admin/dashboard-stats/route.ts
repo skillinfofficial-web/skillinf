@@ -373,7 +373,6 @@ export async function GET(req: NextRequest) {
       emailAgg,
       domainsCount,
       companyInternshipsCount,
-      batchesCount,
       openCareersCount,
       totalCareersCount,
       eventCertsCount,
@@ -414,7 +413,6 @@ export async function GET(req: NextRequest) {
       ]).toArray(),
       db.collection('Domains').countDocuments({}),
       db.collection('CompanyInternships').countDocuments({}),
-      db.collection('batches').countDocuments({}),
       db.collection('careers').countDocuments({ status: 'open' }),
       db.collection('careers').countDocuments({}),
       db.collection('event_certificates').countDocuments({}),
@@ -794,7 +792,6 @@ export async function GET(req: NextRequest) {
       catalogHealth: {
         domainsCount,
         companyInternshipsCount,
-        batchesCount,
         openCareersCount,
         totalCareersCount,
         eventCertsCount,

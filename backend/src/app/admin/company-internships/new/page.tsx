@@ -1,6 +1,6 @@
 import React from 'react';
 import CompanyInternshipForm from '@/components/CompanyInternshipForm';
-import styles from '../../add/add.module.css';
+import styles from '../companyInternshipPage.module.css';
 
 export const metadata = {
   title: 'Add Company Internship | SkillInf Admin',

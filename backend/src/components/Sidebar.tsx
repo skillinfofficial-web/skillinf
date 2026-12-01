@@ -6,8 +6,6 @@ import { usePathname } from 'next/navigation';
 import NotificationBell from './NotificationBell';
 import {
   LayoutDashboard,
-  PlusCircle,
-  BookOpen,
   Layers,
   FolderKanban,
   Building2,
@@ -25,7 +23,6 @@ import {
   Tag,
   Megaphone,
   Gift,
-  CalendarDays,
   Monitor,
   Mail,
   Ticket,
@@ -39,18 +36,15 @@ const navSections = [
     title: 'MAIN',
     items: [
       { key: 'dashboard', name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
-      { key: 'add-content', name: 'Add Content', path: '/admin/add', icon: PlusCircle },
     ],
   },
   {
     title: 'CONTENT',
     items: [
-      { key: 'internships',         name: 'Internships',          path: '/admin/internships',          icon: BookOpen },
       { key: 'programs',            name: 'Programs',             path: '/admin/programs',             icon: Layers },
       { key: 'projects',            name: 'Projects',             path: '/admin/projects',             icon: FolderKanban },
       { key: 'company-internships', name: 'Company Internships',  path: '/admin/company-internships',  icon: Building2 },
       { key: 'domains',             name: 'Domains',              path: '/admin/domains',              icon: Tag },
-      { key: 'batches',             name: 'Batches',              path: '/admin/batches',              icon: CalendarDays },
       { key: 'platforms',           name: 'Platforms',            path: '/admin/platforms',            icon: Monitor },
       { key: 'announcement',        name: 'Announcement Bar',     path: '/admin/announcement',         icon: Megaphone },
       { key: 'careers',             name: 'Careers',              path: '/admin/careers',              icon: Briefcase },
