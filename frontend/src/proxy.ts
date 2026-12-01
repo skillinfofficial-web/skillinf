@@ -7,6 +7,7 @@ const ALLOWED_PATHS = [
   '/admin',
   '/api/',
   '/_next/',
+  '/fonts/',
   '/favicon',
   '/icon',
   '/apple-touch-icon',
@@ -67,6 +68,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon|icon|apple-touch-icon|robots\\.txt|sitemap\\.xml|maintenance|sign-in|admin|api/).*)',
+    '/((?!_next/static|_next/image|fonts/|favicon|icon|apple-touch-icon|robots\\.txt|sitemap\\.xml|maintenance|sign-in|admin|api/).*)',
   ],
 };
