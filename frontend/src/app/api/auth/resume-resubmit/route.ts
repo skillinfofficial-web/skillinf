@@ -3,6 +3,7 @@ import { getDatabase } from '@/lib/mongodb';
 import { hashSecret, isLegacyBcryptHash } from '@/lib/passwordHash';
 import { signScopedToken } from '@/lib/auth';
 import { generateRandomPassword, isSafeHttpUrl, sha256Hex } from '@/lib/security';
+import { generateUniqueInternId } from '@/lib/internId';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
@@ -120,6 +121,10 @@ export async function POST(req: Request) {
     const endDate = endDateObj.toISOString().split('T')[0];
 
     const cleanName = name.trim();
+    const internId =
+      typeof existing.internId === 'string' && existing.internId.trim()
+        ? existing.internId.trim()
+        : await generateUniqueInternId(db, cleanName);
     const cleanMobile = mobileNumber.trim();
     const existingMobileHash = typeof existing.mobileHash === 'string' ? existing.mobileHash : '';
     const mobileHash =
@@ -140,6 +145,7 @@ export async function POST(req: Request) {
       { _id: existing._id },
       {
         $set: {
+          internId,
           name:              cleanName,
           email:             emailNorm,
           mobileNumber:      cleanMobile,

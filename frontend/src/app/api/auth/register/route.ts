@@ -4,6 +4,7 @@ import { istTimestamps } from '@/lib/ist';
 import { hashSecret, isLegacyBcryptHash, verifySecret } from '@/lib/passwordHash';
 import { signScopedToken } from '@/lib/auth';
 import { generateRandomCode, generateRandomPassword, getClientIp, isRateLimited } from '@/lib/security';
+import { generateUniqueInternId } from '@/lib/internId';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
     }
 
     const finalName = existingUser ? (existingUser.name as string) : name.trim();
+    const internId = await generateUniqueInternId(db, finalName);
     const generatedPassword = generateRandomPassword(12);
     const passwordHash = await hashSecret(generatedPassword);
 
@@ -112,6 +114,7 @@ export async function POST(req: Request) {
     });
 
     const result = await db.collection('users').insertOne({
+      internId,
       name:                finalName,
       email:               emailNorm,
       mobileNumber:        mobileNumber.trim(),

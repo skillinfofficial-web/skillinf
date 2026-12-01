@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     const users = await db.collection('users')
       .find({})
       .project({
+        internId: 1,
         name: 1, email: 1, domain: 1,
         mobileNumber: 1,
         resumeverify: 1,
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
       success: true,
       users: users.map(u => ({
         id:               u._id.toString(),
+        internId:         (u.internId as string) ?? null,
         name:             u.name ?? '—',
         email:            u.email ?? '—',
         mobile:           u.mobileNumber ?? '',

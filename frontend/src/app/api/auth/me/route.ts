@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/auth';
+import { generateUniqueInternId } from '@/lib/internId';
 
 export async function GET() {
   try {
@@ -11,6 +12,12 @@ export async function GET() {
     const db   = await getDatabase();
     const user = await db.collection('users').findOne({ _id: new ObjectId(auth.userId) });
     if (!user) return NextResponse.json({ success: false, message: 'User not found.' }, { status: 404 });
+
+    let internId = typeof user.internId === 'string' && user.internId.trim() ? user.internId.trim() : '';
+    if (!internId) {
+      internId = await generateUniqueInternId(db, String(user.name ?? ''));
+      await db.collection('users').updateOne({ _id: user._id }, { $set: { internId } });
+    }
 
     // Fetch other enrollments for the same email
     const allEnrolls = await db.collection('users').find({ email: user.email }).toArray();
@@ -22,7 +29,7 @@ export async function GET() {
     const { mobileHash: _mh, passwordHash: _ph, password: _pw, ...safeUser } = user;
     return NextResponse.json({ 
       success: true, 
-      user: { ...safeUser, _id: safeUser._id.toString() },
+      user: { ...safeUser, _id: safeUser._id.toString(), internId },
       otherInternships 
     });
   } catch (e) {

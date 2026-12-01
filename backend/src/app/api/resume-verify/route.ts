@@ -5,6 +5,7 @@ import { sendMail } from '@/lib/mailer';
 import { hashSecret } from '@/lib/passwordHash';
 import { requireAdmin } from '@/lib/adminAuth';
 import { escapeHtml, generateRandomPassword, generateTokenWithHash } from '@/lib/security';
+import { generateUniqueInternId } from '@/lib/internId';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,11 +137,16 @@ export async function PATCH(req: NextRequest) {
     if (action === 'verify') {
       const plainPassword = generateRandomPassword(12);
       const passwordHash  = await hashSecret(plainPassword);
+      const internId =
+        typeof user.internId === 'string' && user.internId.trim()
+          ? user.internId.trim()
+          : await generateUniqueInternId(db, studentName);
 
       await db.collection('users').updateOne(
         { _id: objId },
         {
           $set: {
+            internId,
             resumeverify:  true,
             resumeStatus:  'approved',
             passwordHash,

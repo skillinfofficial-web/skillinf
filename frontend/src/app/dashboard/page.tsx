@@ -16,7 +16,7 @@ interface QuizWeekStatus {
   passedAt?:     string;
 }
 interface UserDoc {
-  _id: string; name: string; email: string; domain: string;
+  _id: string; internId?: string; name: string; email: string; domain: string;
   mobileNumber?: string;  // stored since Sept 2026; may be absent for older accounts
   startDate: string; endDate: string;
   myReferralCode?: string;
@@ -124,7 +124,7 @@ async function downloadOfferLetter(user: UserDoc) {
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Intern ID: ${user._id}`, ML, y);
+  doc.text(`Intern ID: ${user.internId || user._id}`, ML, y);
   y += 12;
 
   // Subject banner
