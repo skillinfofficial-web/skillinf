@@ -200,6 +200,97 @@ async function downloadOfferLetter(user: UserDoc) {
 }
 
 /* -- Certificate PDF generator -------------------------------------------- */
+async function fetchFontBase64(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to load font: ${url}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+interface TextRun {
+  text: string;
+  color: [number, number, number];
+}
+
+function drawJustifiedMixedText(
+  doc: import('jspdf').jsPDF,
+  segments: TextRun[],
+  x: number,
+  startY: number,
+  maxW: number,
+  fontSize: number,
+  lineH: number,
+) {
+  // Split into word units while keeping adjacent spans without spaces (e.g. endStr + '.') attached
+  const wordUnits: TextRun[][] = [];
+  let currentUnit: TextRun[] = [];
+  for (const seg of segments) {
+    const parts = seg.text.split(/(\s+)/);
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        if (currentUnit.length > 0) {
+          wordUnits.push(currentUnit);
+          currentUnit = [];
+        }
+      } else {
+        currentUnit.push({ text: part, color: seg.color });
+      }
+    }
+  }
+  if (currentUnit.length > 0) wordUnits.push(currentUnit);
+
+  doc.setFont('Poppins', 'normal');
+  doc.setFontSize(fontSize);
+  const spaceW = doc.getTextWidth(' ');
+  const unitWidth = (unit: TextRun[]) =>
+    unit.reduce((sum, run) => sum + doc.getTextWidth(run.text), 0);
+
+  const lines: { units: TextRun[][]; wordsW: number }[] = [];
+  let curLine: TextRun[][] = [];
+  let curW = 0;
+  for (const unit of wordUnits) {
+    const uw = unitWidth(unit);
+    const nextW = curLine.length === 0 ? uw : curW + spaceW + uw;
+    if (curLine.length > 0 && nextW > maxW) {
+      lines.push({ units: curLine, wordsW: curW - (curLine.length - 1) * spaceW });
+      curLine = [unit];
+      curW = uw;
+    } else {
+      curLine.push(unit);
+      curW = nextW;
+    }
+  }
+  if (curLine.length > 0) {
+    lines.push({ units: curLine, wordsW: curW - (curLine.length - 1) * spaceW });
+  }
+
+  let bodyY = startY;
+  lines.forEach((line, idx) => {
+    const isLast = idx === lines.length - 1;
+    const gap = !isLast && line.units.length > 1
+      ? (maxW - line.wordsW) / (line.units.length - 1)
+      : spaceW;
+    let curX = x;
+    for (const unit of line.units) {
+      for (const run of unit) {
+        doc.setFont('Poppins', 'normal');
+        doc.setFontSize(fontSize);
+        doc.setTextColor(run.color[0], run.color[1], run.color[2]);
+        doc.text(run.text, curX, bodyY);
+        curX += doc.getTextWidth(run.text);
+      }
+      curX += gap;
+    }
+    bodyY += lineH;
+  });
+}
+
 async function downloadCertificate(user: UserDoc) {
   const { jsPDF } = await import('jspdf');
   const QRCode = (await import('qrcode')).default;
@@ -207,7 +298,19 @@ async function downloadCertificate(user: UserDoc) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const W = 297; const H = 210;
 
-  const [templateB64] = await Promise.all([imgToBase64('/certificate-template.webp')]);
+  const [templateB64, archivoBoldB64, poppinsRegB64, poppinsSemiBoldB64] = await Promise.all([
+    imgToBase64('/certificate-template.webp'),
+    fetchFontBase64('/fonts/Archivo-Bold.ttf'),
+    fetchFontBase64('/fonts/Poppins-Regular.ttf'),
+    fetchFontBase64('/fonts/Poppins-SemiBold.ttf'),
+  ]);
+
+  doc.addFileToVFS('Archivo-Bold.ttf', archivoBoldB64);
+  doc.addFont('Archivo-Bold.ttf', 'Archivo', 'bold');
+  doc.addFileToVFS('Poppins-Regular.ttf', poppinsRegB64);
+  doc.addFont('Poppins-Regular.ttf', 'Poppins', 'normal');
+  doc.addFileToVFS('Poppins-SemiBold.ttf', poppinsSemiBoldB64);
+  doc.addFont('Poppins-SemiBold.ttf', 'Poppins', 'bold');
 
   const verifyUrl = `https://Skillinf.in/verify-certificate?id=${user._id}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
@@ -217,80 +320,71 @@ async function downloadCertificate(user: UserDoc) {
 
   doc.addImage(templateB64, 'PNG', 0, 0, W, H, undefined, 'FAST');
 
-  const name = user.name;
-  doc.setFont('helvetica', 'bolditalic');
-  doc.setFontSize(38);
-  doc.setTextColor(26, 35, 126);
-  doc.text(name, W / 2, 100, { align: 'center' });
+  const ML = 21.2;
+  const maxW = 236.3;
 
-  const nameWidth = doc.getTextWidth(name);
-  const lineX1 = W / 2 - nameWidth / 2;
-  const lineX2 = W / 2 + nameWidth / 2;
-  doc.setDrawColor(26, 35, 126);
-  doc.setLineWidth(0.5);
-  doc.line(lineX1, 103, lineX2, 103);
+  // Name: Archive/Archivo bold style, #053018, size 48, left-aligned with underline matching name length
+  const displayName = user.name.trim().toUpperCase();
+  let nameFontSize = 48;
+  doc.setFont('Archivo', 'bold');
+  doc.setFontSize(nameFontSize);
+  let nameWidth = doc.getTextWidth(displayName);
+  if (nameWidth > maxW) {
+    nameFontSize = Math.max(24, (maxW / nameWidth) * 48);
+    doc.setFontSize(nameFontSize);
+    nameWidth = doc.getTextWidth(displayName);
+  }
+
+  const nameY = 105;
+  doc.setTextColor(5, 48, 24); // #053018
+  doc.text(displayName, ML, nameY);
+
+  const underlineY = nameY + 2.4;
+  doc.setDrawColor(5, 48, 24);
+  doc.setLineWidth(1.3);
+  doc.line(ML, underlineY, ML + nameWidth, underlineY);
 
   const startStr = new Date(user.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
   const endStr = new Date(user.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 
-  const bodyFontSize = 11;
-  const lineH = 6.5;
-  let bY = 118;
-  const CX = W / 2;
-  const maxW = 210;
+  const black: [number, number, number] = [0, 0, 0];
+  const greenHighlight: [number, number, number] = [3, 94, 8]; // #035e08
 
-  function drawMixedLine(segments: { text: string; bold: boolean }[], y: number) {
-    let totalW = 0;
-    segments.forEach(s => {
-      doc.setFont('helvetica', s.bold ? 'bold' : 'normal');
-      doc.setFontSize(bodyFontSize);
-      totalW += doc.getTextWidth(s.text);
-    });
-    let curX = CX - totalW / 2;
-    segments.forEach(s => {
-      doc.setFont('helvetica', s.bold ? 'bold' : 'normal');
-      doc.setFontSize(bodyFontSize);
-      doc.setTextColor(s.bold ? 26 : 34, s.bold ? 35 : 34, s.bold ? 126 : 34);
-      const w = doc.getTextWidth(s.text);
-      doc.text(s.text, curX, y);
-      curX += w;
-    });
-  }
+  drawJustifiedMixedText(
+    doc,
+    [
+      { text: 'has successfully completed the ', color: black },
+      { text: user.domain, color: greenHighlight },
+      { text: ' Internship at SkillInf from ', color: black },
+      { text: startStr, color: greenHighlight },
+      { text: ' to ', color: black },
+      { text: endStr, color: greenHighlight },
+      {
+        text: '. During the internship, the candidate successfully completed all assigned tasks, activities, and projects, demonstrating commitment and dedication throughout the program.',
+        color: black,
+      },
+    ],
+    ML,
+    123,
+    maxW,
+    14,
+    7.0,
+  );
 
-  drawMixedLine([
-    { text: 'This is to certify that ', bold: false },
-    { text: name, bold: true },
-    { text: ' has successfully completed the', bold: false },
-  ], bY); bY += lineH;
-
-  drawMixedLine([
-    { text: user.domain, bold: true },
-    { text: ' Internship at Skillinf from ', bold: false },
-    { text: startStr, bold: true },
-    { text: ' to ', bold: false },
-    { text: endStr, bold: true },
-    { text: '.', bold: false },
-  ], bY); bY += lineH;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(bodyFontSize);
-  doc.setTextColor(34, 34, 34);
-  doc.text('During the internship, the candidate successfully completed the assigned tasks,', CX, bY, { align: 'center', maxWidth: maxW }); bY += lineH;
-  doc.text('activities, and projects.', CX, bY, { align: 'center', maxWidth: maxW });
-
+  // QR at existing bottom-left coordinates; Certificate ID beneath so it never overlaps the bottom seal
   const qrX = 18; const qrY = 165; const qrSize = 22;
   doc.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
+  doc.setFont('Poppins', 'normal');
+  doc.setFontSize(6.5);
   doc.setTextColor(60, 60, 60);
-  doc.text(`Certificate ID:`, qrX + qrSize + 3, qrY + qrSize / 2 - 2);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.setTextColor(26, 35, 126);
-  doc.text(user._id, qrX + qrSize + 3, qrY + qrSize / 2 + 3);
+  doc.text('Certificate ID:', qrX, qrY + qrSize + 3.5);
+  doc.setFont('Poppins', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(5, 48, 24);
+  doc.text(user._id, qrX, qrY + qrSize + 6.8);
 
-  const safeName = name.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
+  const safeName = user.name.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
   doc.save(`${safeName}_Skillinf_certificate.pdf`);
 }
 
