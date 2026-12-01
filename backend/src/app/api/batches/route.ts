@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/batches ──────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'batches' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const batches = await db
@@ -23,6 +27,9 @@ export async function GET() {
 
 // ── POST /api/batches ─────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'batches', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { batchName, startDate, endDate, whatsappLink } = await req.json();
 
@@ -65,10 +72,13 @@ export async function POST(req: NextRequest) {
 
 // ── DELETE /api/batches ───────────────────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'batches', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await req.json();
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     const db = await getDatabase();
     const result = await db.collection('batches').deleteOne({ _id: new ObjectId(id) });
     if (result.deletedCount === 0)

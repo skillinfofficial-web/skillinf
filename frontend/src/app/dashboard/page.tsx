@@ -435,16 +435,12 @@ export default function DashboardPage() {  const router = useRouter();
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  // Load quiz pass state: DB (quizStatus) is source of truth; localStorage is instant local fallback
+  // Load quiz pass state: DB (quizStatus) is the sole source of truth
   useEffect(() => {
     if (!user) return;
     const passed = new Set<number>();
     [1, 2, 3, 4].forEach(n => {
-      // Check DB first (cross-device), then localStorage as fallback
-      const dbPassed = user.quizStatus?.[`week_${n}`]?.passed === true;
-      const lsPassed = typeof window !== 'undefined' &&
-        localStorage.getItem(`quiz_passed_${user.domain}_week_${n}`) === '1';
-      if (dbPassed || lsPassed) passed.add(n);
+      if (user.quizStatus?.[`week_${n}`]?.passed === true) passed.add(n);
     });
     setQuizPassedWeeks(passed);
   }, [user]);

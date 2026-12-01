@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdminKey } from '@/lib/security';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
+
   try {
     const db = await getDatabase();
     const users = await db.collection('users')
@@ -33,6 +37,7 @@ export async function GET() {
       })),
     });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[GET /api/admin/physical-certificates]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isValidImageMagicBytes, requireAdminKey } from '@/lib/security';
 
 // Converts the uploaded image to a base64 data URL and returns it.
-// Storing as data URL means the canvas can draw it without CORS issues.
 export async function POST(req: NextRequest) {
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
+
   try {
     const formData = await req.formData();
     const file     = formData.get('file') as File | null;
@@ -17,12 +20,16 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES)
       return NextResponse.json({ success: false, message: 'Image must be under 4 MB.' }, { status: 400 });
 
-    const buffer  = Buffer.from(await file.arrayBuffer());
-    const base64  = buffer.toString('base64');
+    const rawBytes = new Uint8Array(await file.arrayBuffer());
+    if (!isValidImageMagicBytes(rawBytes, file.type))
+      return NextResponse.json({ success: false, message: 'Invalid image file signature.' }, { status: 400 });
+
+    const base64  = Buffer.from(rawBytes).toString('base64');
     const dataUrl = `data:${file.type};base64,${base64}`;
 
     return NextResponse.json({ success: true, url: dataUrl });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[POST /api/event-certificates/upload-template]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

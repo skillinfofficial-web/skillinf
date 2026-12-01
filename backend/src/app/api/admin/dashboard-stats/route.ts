@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,9 @@ async function getTimestamps(db: Awaited<ReturnType<typeof getDatabase>>) {
 
 // ── GET /api/admin/dashboard-stats?range=7d|30d|90d|all ──────────────────────
 export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'dashboard' });
+  if ('error' in auth) return auth.error;
+
   const startedAt = Date.now();
   try {
     const range = parseRange(req.nextUrl.searchParams.get('range'));
@@ -815,7 +819,10 @@ export async function GET(req: NextRequest) {
 }
 
 // ── POST /api/admin/dashboard-stats — mark categories as read ────────────────
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'dashboard' });
+  if ('error' in auth) return auth.error;
+
   try {
     const { categories } = (await req.json()) as { categories: string[] };
     const now = new Date();

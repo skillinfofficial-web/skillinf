@@ -9,7 +9,6 @@ import styles from './quiz.module.css';
 interface QuizQuestion {
   question: string;
   options: [string, string, string, string];
-  correctIndex: number;
   timerSeconds: number;
 }
 
@@ -43,8 +42,9 @@ export default function QuizPage() {
   const [current,   setCurrent]  = useState(0);       // current question index
   const [selected,  setSelected] = useState<number | null>(null); // chosen option
   const [timeLeft,  setTimeLeft] = useState(0);
-  const [score,     setScore]    = useState(0);
-  const [fsWarning, setFsWarning] = useState(false);
+  const [score,        setScore]        = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [fsWarning,    setFsWarning]    = useState(false);
 
   /* ── Mutable refs (always current, safe inside setInterval) ────────── */
   const questionsRef = useRef<QuizQuestion[]>([]);
@@ -121,35 +121,31 @@ export default function QuizPage() {
       selectedRef.current = null;
       startQuestion(nextIdx);
     } else {
-      // All questions answered — compute result
+      // All questions answered — grade on server
       const answers = answersRef.current;
-      const correct = answers.filter((a, i) => a === qs[i].correctIndex).length;
-      const pct     = Math.round((correct / qs.length) * 100);
+      try { document.exitFullscreen(); } catch { /* ok */ }
 
-      const didPass = pct >= PASS_THRESHOLD;
-
-      // Persist to DB (cross-device) — fire and forget, never block result UI
       fetch('/api/quiz/result', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          week:   weekNumRef.current,
-          passed: didPass,
-          score:  pct,
+          week:    weekNumRef.current,
+          answers,
         }),
-      }).catch(() => { /* silent — result page still shows */ });
-
-      // Keep localStorage as instant local fallback
-      if (didPass) {
-        localStorage.setItem(
-          `quiz_passed_${domainRef.current}_week_${weekNumRef.current}`,
-          '1'
-        );
-      }
-
-      setScore(pct);
-      setStage('result');
-      try { document.exitFullscreen(); } catch { /* ok */ }
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.success) {
+            setScore(typeof d.score === 'number' ? d.score : 0);
+            setCorrectCount(typeof d.correctCount === 'number' ? d.correctCount : 0);
+            setStage('result');
+          } else {
+            setFetchErr(d.message || 'Failed to submit quiz.');
+          }
+        })
+        .catch(() => {
+          setFetchErr('Network error while grading quiz. Please try again.');
+        });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -235,7 +231,6 @@ export default function QuizPage() {
   const q      = questions[current];
   const isLast = current === questions.length - 1;
   const passed = score >= PASS_THRESHOLD;
-  const correctCount = answersRef.current.filter((a, i) => a === questions[i].correctIndex).length;
 
   /* ════════════════════════════════════════════════════════════════════
      STAGE: Gate (Rules)

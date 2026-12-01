@@ -2,19 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { sendMail } from '@/lib/mailer';
-import { generateStudentPassword } from '@/lib/studentPassword';
 import { hashSecret } from '@/lib/passwordHash';
+import { requireAdmin } from '@/lib/adminAuth';
+import { escapeHtml, generateRandomPassword, generateTokenWithHash } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function toEpochMs(val: unknown): number {
   if (!val) return 0;
@@ -23,7 +15,10 @@ function toEpochMs(val: unknown): number {
 }
 
 // GET — all student resume verification submissions (pending, approved, rejected)
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const users = await db.collection('users')
@@ -94,6 +89,9 @@ export async function GET() {
 
 // PATCH — verify or unverify a student's resume submission
 export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { userId, action } = (await req.json()) as {
       userId: string;
@@ -136,7 +134,7 @@ export async function PATCH(req: NextRequest) {
     let mailSent = false;
 
     if (action === 'verify') {
-      const plainPassword = generateStudentPassword(studentName, mobileNumber);
+      const plainPassword = generateRandomPassword(12);
       const passwordHash  = await hashSecret(plainPassword);
 
       await db.collection('users').updateOne(
@@ -145,10 +143,14 @@ export async function PATCH(req: NextRequest) {
           $set: {
             resumeverify:  true,
             resumeStatus:  'approved',
-            password:      plainPassword,
             passwordHash,
             updatedAt:     now,
             updatedAtIST:  nowIST,
+          },
+          $unset: {
+            password: '',
+            resubmitTokenHash: '',
+            resubmitTokenExpiresAt: '',
           },
         },
       );
@@ -250,21 +252,26 @@ export async function PATCH(req: NextRequest) {
         }
       }
     } else {
+      const { rawToken, tokenHash } = generateTokenWithHash();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
       await db.collection('users').updateOne(
         { _id: objId },
         {
           $set: {
-            resumeverify:  false,
-            resumeStatus:  'rejected',
-            updatedAt:     now,
-            updatedAtIST:  nowIST,
+            resumeverify:           false,
+            resumeStatus:           'rejected',
+            resubmitTokenHash:      tokenHash,
+            resubmitTokenExpiresAt: expiresAt,
+            updatedAt:              now,
+            updatedAtIST:           nowIST,
           },
         },
       );
 
       if (studentEmail) {
         try {
-          const resubmitUrl = `https://www.skillinf.in/sign-up?resubmit=${encodeURIComponent(userId)}`;
+          const resubmitUrl = `https://www.skillinf.in/sign-up?resubmit=${encodeURIComponent(rawToken)}`;
 
           const textBody = [
             `Dear ${studentName},`,

@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,10 @@ function toEpochMs(val: unknown): number {
 }
 
 // GET — all users who completed e-certificate payment (or unlocked certificate)
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'e-certificate' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const users = await db.collection('users')
@@ -64,6 +68,7 @@ export async function GET() {
       users: mapped,
     });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[GET /api/e-certificate]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

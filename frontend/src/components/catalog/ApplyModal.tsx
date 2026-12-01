@@ -190,6 +190,7 @@ export default function ApplyModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount,
+          mode: form.mode,
           itemName: effName,
           itemType: effType,
           customerName: form.name,

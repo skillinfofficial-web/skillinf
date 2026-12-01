@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // GET — referral stats for admin management section
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'referrals' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
 

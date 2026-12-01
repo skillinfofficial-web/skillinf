@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // GET — returns current counts for new applications and physical cert requests
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const [applicationCount, physicalCertCount, linkedinPendingCount] = await Promise.all([
@@ -16,6 +20,7 @@ export async function GET() {
       counts: { applicationCount, physicalCertCount, linkedinPendingCount },
     });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[GET /api/notifications]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

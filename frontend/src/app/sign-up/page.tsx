@@ -181,7 +181,7 @@ export default function SignUpPage() {
       const data = await res.json();
       if (!data.success) { setError(data.message || 'Submission failed.'); return; }
 
-      const uidParam = encodeURIComponent(data.userId || resubmitId || '');
+      const uidParam = encodeURIComponent(data.waToken || data.userId || resubmitId || '');
       const nextUrl = resubmitId && data.hasJoinedWhatsapp
         ? '/'
         : `/join-whatsapp?from=signup&uid=${uidParam}`;

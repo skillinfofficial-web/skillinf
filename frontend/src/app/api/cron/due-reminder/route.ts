@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { sendMail } from '@/lib/mailer';
 import { toISTMidnight, addCalendarDays, fmtISTLong } from '@/lib/ist';
+import { constantTimeEqualStr } from '@/lib/security';
 import {
   buildReminderEmail,
   buildDueTodayEmail,
@@ -21,10 +22,10 @@ function fmtIST(d: Date): string {
 }
 
 export async function GET(req: NextRequest) {
-  // Verify cron secret at request time so Cloudflare Worker secrets are available
-  const cronSecret = process.env.CRON_SECRET ?? '';
-  const authHeader = req.headers.get('authorization');
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  // Verify cron secret at request time — fail closed if CRON_SECRET is not set
+  const cronSecret = process.env.CRON_SECRET?.trim() ?? '';
+  const authHeader = req.headers.get('authorization')?.trim() ?? '';
+  if (!cronSecret || !constantTimeEqualStr(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
   }
 

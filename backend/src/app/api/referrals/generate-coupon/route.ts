@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // Builds a coupon code from the referrer's name: "JOHN_REF1", "ALICE_REF1" etc.
 // Uppercases, strips non-alpha chars, takes first 8 chars, appends _REF1.
@@ -15,6 +16,9 @@ function buildCode(name: string): string {
 // Body: { email: string; name: string; discountPercent: number }
 // Creates a one-time-use offer code for the referrer and returns it.
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'referrals', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { email, name, discountPercent } = await req.json() as {
       email: string;

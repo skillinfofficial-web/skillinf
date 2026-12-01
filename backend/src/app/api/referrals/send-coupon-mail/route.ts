@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendMail } from '@/lib/mailer';
+import { requireAdmin } from '@/lib/adminAuth';
+import { escapeHtml } from '@/lib/security';
 
 // POST /api/referrals/send-coupon-mail
 // Body: { email: string; name: string; code: string; discountPercent: number }
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'referrals', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { email, name, code, discountPercent } = await req.json() as {
       email: string;
@@ -15,6 +20,10 @@ export async function POST(req: NextRequest) {
     if (!email || !name || !code || !discountPercent) {
       return NextResponse.json({ success: false, message: 'email, name, code and discountPercent are required.' }, { status: 400 });
     }
+
+    const safeName = escapeHtml(name);
+    const safeCode = escapeHtml(code);
+    const safePct  = escapeHtml(discountPercent);
 
     const html = `<!DOCTYPE html>
 <html>
@@ -33,10 +42,10 @@ export async function POST(req: NextRequest) {
 
         <!-- Body -->
         <tr><td style="padding:36px 40px;">
-          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
           <p style="font-size:0.95rem;color:#334155;line-height:1.75;margin:0 0 24px;">
             Thank you for spreading the word about Skillinf! As a token of our appreciation
-            for your referrals, we have generated an <strong>exclusive ${discountPercent}% discount coupon</strong>
+            for your referrals, we have generated an <strong>exclusive ${safePct}% discount coupon</strong>
             just for you. Use it to unlock your internship certificate at a special price.
           </p>
 
@@ -45,8 +54,8 @@ export async function POST(req: NextRequest) {
             <tr>
               <td style="background:linear-gradient(135deg,#f5f3ff,#ede9fe);border:2px dashed #7c3aed;border-radius:16px;padding:24px 32px;text-align:center;">
                 <p style="margin:0 0 6px;font-size:0.78rem;font-weight:700;color:#7c3aed;letter-spacing:0.12em;text-transform:uppercase;">Your Exclusive Coupon Code</p>
-                <p style="margin:0 0 8px;font-size:2rem;font-weight:900;color:#4f46e5;letter-spacing:0.2em;font-family:monospace;">${code}</p>
-                <p style="margin:0;font-size:0.88rem;font-weight:700;color:#6d28d9;">${discountPercent}% OFF — One-Time Use</p>
+                <p style="margin:0 0 8px;font-size:2rem;font-weight:900;color:#4f46e5;letter-spacing:0.2em;font-family:monospace;">${safeCode}</p>
+                <p style="margin:0;font-size:0.88rem;font-weight:700;color:#6d28d9;">${safePct}% OFF — One-Time Use</p>
               </td>
             </tr>
           </table>
@@ -64,7 +73,7 @@ export async function POST(req: NextRequest) {
 
           <p style="font-size:0.9rem;color:#475569;line-height:1.65;margin:0 0 28px;">
             Log in to your Skillinf dashboard, go to <strong>Get Your Certificate</strong>, enter the
-            coupon code at checkout and claim your verified digital certificate at <strong>${discountPercent}% off</strong>.
+            coupon code at checkout and claim your verified digital certificate at <strong>${safePct}% off</strong>.
           </p>
 
           <div style="text-align:center;margin-bottom:28px;">

@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
-
-const MASTER_EMAIL    = 'skillinfofficial@gmail.com';
-const MASTER_PASSWORD = 'skillinf@20042006';
+import { requireAdmin } from '@/lib/adminAuth';
+import { getMasterEmail, verifyMasterPassword } from '@/app/api/admin/auth/route';
 
 // All admin pages with their labels
 export const ALL_PAGES = [
@@ -36,7 +35,7 @@ export interface PagePermission {
 
 export interface AdminCredential {
   _id?: string;
-  label: string;       // e.g. "Verifier", "Data Filler"
+  label: string;
   email: string;
   passwordHash: string;
   permissions: PagePermission[];
@@ -44,8 +43,11 @@ export interface AdminCredential {
   isMaster?: boolean;
 }
 
-// ── GET — list all sub-admin credentials (without passwords) ──────────────────
-export async function GET() {
+// ── GET — list all sub-admin credentials (master admin only, without passwords)
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { masterOnly: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const db   = await getDatabase();
     const docs = await db.collection('admin_credentials').find({}).sort({ createdAt: -1 }).toArray();
@@ -61,63 +63,73 @@ export async function GET() {
       pages: ALL_PAGES,
     });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[GET /api/admin/credentials]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }
 
-// ── POST — create a new credential (requires master password confirmation) ────
+// ── POST — create a new credential (master admin + master password confirmation)
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { masterOnly: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { label, email, password, permissions, masterPassword } = await req.json();
 
-    // Verify master password
-    if (masterPassword !== MASTER_PASSWORD) {
+    if (typeof masterPassword !== 'string' || !(await verifyMasterPassword(masterPassword))) {
       return NextResponse.json({ success: false, message: 'Master password incorrect.' }, { status: 403 });
     }
 
     if (!label?.trim())    return NextResponse.json({ success: false, message: 'Label is required.' }, { status: 400 });
     if (!email?.trim())    return NextResponse.json({ success: false, message: 'Email is required.' }, { status: 400 });
-    if (!password?.trim()) return NextResponse.json({ success: false, message: 'Password is required.' }, { status: 400 });
+    if (typeof password !== 'string' || password.length < 8) {
+      return NextResponse.json({ success: false, message: 'Password must be at least 8 characters.' }, { status: 400 });
+    }
 
-    // Don't allow overriding master
-    if (email.trim().toLowerCase() === MASTER_EMAIL.toLowerCase()) {
+    if (email.trim().toLowerCase() === getMasterEmail()) {
       return NextResponse.json({ success: false, message: 'Cannot create credential for master email.' }, { status: 400 });
     }
 
     const db = await getDatabase();
-
-    // Check duplicate email
     const existing = await db.collection('admin_credentials').findOne({ email: email.trim().toLowerCase() });
     if (existing) {
       return NextResponse.json({ success: false, message: 'A credential with this email already exists.' }, { status: 409 });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 12);
     await db.collection('admin_credentials').insertOne({
       label: label.trim(),
       email: email.trim().toLowerCase(),
       passwordHash,
-      permissions: permissions ?? [],
+      permissions: Array.isArray(permissions) ? permissions : [],
       createdAt:   new Date(),
     });
 
     return NextResponse.json({ success: true, message: 'Credential created successfully.' });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[POST /api/admin/credentials]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }
 
-// ── DELETE — remove a credential ──────────────────────────────────────────────
+// ── DELETE — remove a credential (master admin + master password confirmation)
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { masterOnly: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id, masterPassword } = await req.json();
-    if (masterPassword !== MASTER_PASSWORD) {
+    if (typeof masterPassword !== 'string' || !(await verifyMasterPassword(masterPassword))) {
       return NextResponse.json({ success: false, message: 'Master password incorrect.' }, { status: 403 });
     }
+    if (!id || !ObjectId.isValid(String(id))) {
+      return NextResponse.json({ success: false, message: 'Invalid ID.' }, { status: 400 });
+    }
     const db = await getDatabase();
-    await db.collection('admin_credentials').deleteOne({ _id: new ObjectId(id) });
+    await db.collection('admin_credentials').deleteOne({ _id: new ObjectId(String(id)) });
     return NextResponse.json({ success: true });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[DELETE /api/admin/credentials]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

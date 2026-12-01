@@ -9,7 +9,9 @@ export async function POST(req: Request) {
     if (!auth) return NextResponse.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
 
     const { targetDomainId } = await req.json();
-    if (!targetDomainId) return NextResponse.json({ success: false, message: 'Target domain ID required.' }, { status: 400 });
+    if (!targetDomainId || !ObjectId.isValid(String(targetDomainId))) {
+      return NextResponse.json({ success: false, message: 'Valid target domain ID required.' }, { status: 400 });
+    }
 
     const db = await getDatabase();
     
@@ -18,12 +20,15 @@ export async function POST(req: Request) {
     if (!currentUser) return NextResponse.json({ success: false, message: 'Current user not found.' }, { status: 404 });
 
     // Find the target enrollment
-    const targetUser = await db.collection('users').findOne({ _id: new ObjectId(targetDomainId) });
+    const targetUser = await db.collection('users').findOne({ _id: new ObjectId(String(targetDomainId)) });
     if (!targetUser) return NextResponse.json({ success: false, message: 'Target enrollment not found.' }, { status: 404 });
 
-    // Security check: Must belong to the exact same email address
+    // Security check: Must belong to the exact same email address and be verified
     if (currentUser.email !== targetUser.email) {
       return NextResponse.json({ success: false, message: 'Cannot switch to a different user account.' }, { status: 403 });
+    }
+    if (targetUser.resumeverify === false) {
+      return NextResponse.json({ success: false, message: 'This enrollment is pending resume verification.' }, { status: 403 });
     }
 
     // Issue new token for the target enrollment

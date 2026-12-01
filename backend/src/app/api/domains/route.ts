@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/domains ─────────────────────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'domains' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db   = await getDatabase();
     const docs = await db.collection('Domains').find({}).sort({ name: 1 }).toArray();
@@ -16,6 +20,9 @@ export async function GET() {
 
 // ── POST /api/domains ────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'domains', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { name } = await req.json();
     if (!name?.trim())
@@ -40,6 +47,9 @@ export async function POST(req: NextRequest) {
 
 // ── PUT /api/domains — rename a domain ───────────────────────────────────────
 export async function PUT(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'domains', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { oldName, newName } = await req.json();
     if (!oldName || !newName?.trim())
@@ -70,6 +80,9 @@ export async function PUT(req: NextRequest) {
 
 // ── DELETE /api/domains ──────────────────────────────────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'domains', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { name } = await req.json();
     if (!name)

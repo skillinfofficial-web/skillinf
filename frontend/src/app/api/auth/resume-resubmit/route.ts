@@ -1,43 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
-import { generateStudentPassword } from '@/lib/studentPassword';
 import { hashSecret, isLegacyBcryptHash } from '@/lib/passwordHash';
+import { signScopedToken } from '@/lib/auth';
+import { generateRandomPassword, isSafeHttpUrl, sha256Hex } from '@/lib/security';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
   'Python Development', 'Data Analytics', 'Cloud Computing', 'Cybersecurity', 'UI/UX Design', 'Automation',
 ];
 
-function isValidHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 function err(message: string, status = 400) {
   return NextResponse.json({ success: false, message }, { status });
 }
 
-// GET /api/auth/resume-resubmit?id=<userId> — prefill sign-up form for resume resubmission
+// GET /api/auth/resume-resubmit?id=<token> — prefill sign-up form via cryptographically random token
 export async function GET(req: NextRequest) {
   try {
-    const id = req.nextUrl.searchParams.get('id')?.trim();
-    if (!id) return err('Resubmission ID is required.');
+    const token = req.nextUrl.searchParams.get('id')?.trim();
+    if (!token || token.length < 24) return err('Invalid or expired resubmission link.');
 
-    let objId: ObjectId;
-    try {
-      objId = new ObjectId(id);
-    } catch {
-      return err('Invalid resubmission link.');
-    }
-
+    const tokenHash = await sha256Hex(token);
     const db = await getDatabase();
-    const user = await db.collection('users').findOne({ _id: objId });
-    if (!user) return err('Account not found for this resubmission link.', 404);
+    const user = await db.collection('users').findOne({
+      resubmitTokenHash: tokenHash,
+      resubmitTokenExpiresAt: { $gt: new Date() },
+    });
+    if (!user) return err('Invalid or expired resubmission link.', 404);
 
     if (user.resumeverify === true) {
       return err('Your resume is already verified. Please sign in to your dashboard.', 409);
@@ -46,7 +34,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       user: {
-        id:                user._id.toString(),
+        id:                token,
         name:              (user.name as string) ?? '',
         collegeUniversity: (user.collegeUniversity as string) ?? '',
         email:             (user.email as string) ?? '',
@@ -65,20 +53,16 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/auth/resume-resubmit — update the existing user doc with new resume link (no duplicate doc)
+// POST /api/auth/resume-resubmit — update existing user doc validated by single-use token
 export async function POST(req: Request) {
   try {
     const {
-      userId, name, email, mobileNumber, domain, startDate,
+      userId: token, name, email, mobileNumber, domain, startDate,
       referralCode, collegeUniversity, resumeLink,
     } = await req.json();
 
-    if (!userId) return err('Resubmission ID is required.');
-    let objId: ObjectId;
-    try {
-      objId = new ObjectId(String(userId));
-    } catch {
-      return err('Invalid resubmission ID.');
+    if (!token || typeof token !== 'string' || token.trim().length < 24) {
+      return err('Invalid or expired resubmission token.');
     }
 
     if (!name?.trim())              return err('Name is required.');
@@ -87,14 +71,18 @@ export async function POST(req: Request) {
     if (!mobileNumber?.trim())      return err('Mobile number is required.');
     if (!domain)                    return err('Please select a domain.');
     if (!resumeLink?.trim())        return err('Resume Drive link is required.');
-    if (!isValidHttpUrl(resumeLink)) return err('Please enter a valid Resume Drive link (starting with https://).');
+    if (!isSafeHttpUrl(resumeLink)) return err('Please enter a valid Resume Drive link (starting with https://).');
     if (!startDate)                 return err('Start date is required.');
     if (!/^\d{10}$/.test(mobileNumber.trim())) return err('Enter a valid 10-digit mobile number.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return err('Enter a valid email address.');
 
+    const tokenHash = await sha256Hex(token.trim());
     const db = await getDatabase();
-    const existing = await db.collection('users').findOne({ _id: objId });
-    if (!existing) return err('Account not found.', 404);
+    const existing = await db.collection('users').findOne({
+      resubmitTokenHash: tokenHash,
+      resubmitTokenExpiresAt: { $gt: new Date() },
+    });
+    if (!existing) return err('Invalid or expired resubmission link.', 404);
     if (existing.resumeverify === true) {
       return err('Your resume is already verified. Please sign in to your dashboard.', 409);
     }
@@ -109,17 +97,15 @@ export async function POST(req: Request) {
 
     const emailNorm = email.trim().toLowerCase();
 
-    // Ensure updating email/domain doesn't collide with another enrollment record
     const duplicateOther = await db.collection('users').findOne({
       email: emailNorm,
       domain,
-      _id: { $ne: objId },
+      _id: { $ne: existing._id },
     });
     if (duplicateOther) {
       return err(`Another enrollment already exists for ${domain} with this email.`, 409);
     }
 
-    // Validate optional referral code
     let referredBy: string | null = null;
     if (referralCode?.trim()) {
       const refUpper = referralCode.trim().toUpperCase();
@@ -140,7 +126,7 @@ export async function POST(req: Request) {
       existing.mobileNumber === cleanMobile && existingMobileHash && !isLegacyBcryptHash(existingMobileHash)
         ? existingMobileHash
         : await hashSecret(cleanMobile);
-    const generatedPassword = generateStudentPassword(cleanName, cleanMobile);
+    const generatedPassword = generateRandomPassword(12);
     const passwordHash = await hashSecret(generatedPassword);
 
     const now = new Date();
@@ -151,14 +137,13 @@ export async function POST(req: Request) {
     });
 
     await db.collection('users').updateOne(
-      { _id: objId },
+      { _id: existing._id },
       {
         $set: {
           name:              cleanName,
           email:             emailNorm,
           mobileNumber:      cleanMobile,
           mobileHash,
-          password:          generatedPassword,
           passwordHash,
           domain,
           startDate,
@@ -171,12 +156,20 @@ export async function POST(req: Request) {
           updatedAt:         now,
           updatedAtIST:      nowISTStr,
         },
+        $unset: {
+          password: '',
+          resubmitTokenHash: '',
+          resubmitTokenExpiresAt: '',
+        },
       },
     );
 
+    const userIdStr = existing._id.toString();
+    const waToken = signScopedToken('wa_join', userIdStr, 3600);
     return NextResponse.json({
       success: true,
-      userId: objId.toString(),
+      userId: userIdStr,
+      waToken,
       hasJoinedWhatsapp: existing.hasJoinedWhatsapp === true,
       message: 'Resume link resubmitted successfully. Our team will verify it and email you soon.',
     });

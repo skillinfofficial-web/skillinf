@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const DEFAULT_CONFIG = {
   eCertPrice: 149,
@@ -8,33 +9,48 @@ const DEFAULT_CONFIG = {
   physicalCertDiscount: 0,
 };
 
-// GET — fetch current prices
-export async function GET() {
+// GET — fetch current prices (admin only)
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'payments' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db  = await getDatabase();
     const cfg = await db.collection('payment_config').findOne({ _id: 'prices' as unknown as import('mongodb').ObjectId });
     return NextResponse.json({ success: true, config: cfg ?? DEFAULT_CONFIG });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[GET /api/payment-config]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }
 
 // PUT — admin updates prices
-export async function PUT(req: Request) {
+export async function PUT(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'payments', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { eCertPrice, eCertDiscount, physicalCertPrice, physicalCertDiscount } = await req.json();
-    if (typeof eCertPrice !== 'number' || typeof physicalCertPrice !== 'number') {
+    if (
+      typeof eCertPrice !== 'number' || !Number.isFinite(eCertPrice) || eCertPrice < 1 ||
+      typeof physicalCertPrice !== 'number' || !Number.isFinite(physicalCertPrice) || physicalCertPrice < 1
+    ) {
       return NextResponse.json({ success: false, message: 'Invalid prices.' }, { status: 400 });
     }
+    const eDisc = typeof eCertDiscount === 'number' && Number.isFinite(eCertDiscount)
+      ? Math.min(99, Math.max(0, eCertDiscount)) : 0;
+    const pDisc = typeof physicalCertDiscount === 'number' && Number.isFinite(physicalCertDiscount)
+      ? Math.min(99, Math.max(0, physicalCertDiscount)) : 0;
+
     const db = await getDatabase();
     await db.collection('payment_config').updateOne(
       { _id: 'prices' as unknown as import('mongodb').ObjectId },
       {
         $set: {
           eCertPrice,
-          eCertDiscount:        typeof eCertDiscount === 'number'        ? eCertDiscount        : 0,
+          eCertDiscount: eDisc,
           physicalCertPrice,
-          physicalCertDiscount: typeof physicalCertDiscount === 'number' ? physicalCertDiscount : 0,
+          physicalCertDiscount: pDisc,
           updatedAt: new Date(),
         },
       },
@@ -42,6 +58,7 @@ export async function PUT(req: Request) {
     );
     return NextResponse.json({ success: true });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[PUT /api/payment-config]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }

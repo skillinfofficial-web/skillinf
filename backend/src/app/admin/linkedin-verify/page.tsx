@@ -4,6 +4,16 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { CheckCircle2, XCircle, Link2, Loader2, AlertCircle, ExternalLink, FolderOpen, ChevronDown, ChevronUp, Search, Phone, Mail, Send, FileText } from 'lucide-react';
 import styles from './LinkedInVerify.module.css';
 
+function safeHref(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw.trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /* ── Types ─────────────────────────────────────────────────────────────────── */
 interface ResumeRecord {
   _id: string; userId: string; name: string; email: string;
@@ -411,15 +421,15 @@ export default function LinkedInVerifyPage() {
                         <td className={styles.collegeCell}>{rec.collegeUniversity}</td>
                         <td className={styles.emailCell}>{rec.email}</td>
                         <td className={styles.urlCell}>
-                          {rec.resumeLink ? (
+                          {safeHref(rec.resumeLink) ? (
                             <>
-                              <a href={rec.resumeLink} target="_blank" rel="noreferrer" className={styles.urlLink}>
+                              <a href={safeHref(rec.resumeLink)!} target="_blank" rel="noopener noreferrer" className={styles.urlLink}>
                                 <ExternalLink size={13} /> Open Resume
                               </a>
                               <p className={styles.urlText}>{rec.resumeLink}</p>
                             </>
                           ) : (
-                            <span className={styles.dateNa}>—</span>
+                            <span className={styles.dateNa}>{rec.resumeLink ? 'Blocked unsafe URL' : '—'}</span>
                           )}
                         </td>
                         <td>
@@ -480,11 +490,11 @@ export default function LinkedInVerifyPage() {
                       <div className={styles.cardRow}>
                         <span className={styles.cardRowLabel}>Resume</span>
                         <span className={styles.cardRowValue}>
-                          {rec.resumeLink ? (
-                            <a href={rec.resumeLink} target="_blank" rel="noreferrer" className={styles.urlLink}>
+                          {safeHref(rec.resumeLink) ? (
+                            <a href={safeHref(rec.resumeLink)!} target="_blank" rel="noopener noreferrer" className={styles.urlLink}>
                               <ExternalLink size={12} /> Open Resume
                             </a>
-                          ) : '—'}
+                          ) : (rec.resumeLink ? 'Blocked unsafe URL' : '—')}
                         </span>
                       </div>
                       {rec.createdAt && (
@@ -584,9 +594,13 @@ export default function LinkedInVerifyPage() {
                           <p className={styles.studentEmail}>{rec.email}</p>
                         </td>
                         <td className={styles.urlCell}>
-                          <a href={rec.linkedinUrl} target="_blank" rel="noreferrer" className={styles.urlLink}>
-                            <ExternalLink size={13} /> View Post
-                          </a>
+                          {safeHref(rec.linkedinUrl) ? (
+                            <a href={safeHref(rec.linkedinUrl)!} target="_blank" rel="noopener noreferrer" className={styles.urlLink}>
+                              <ExternalLink size={13} /> View Post
+                            </a>
+                          ) : (
+                            <span className={styles.dateNa}>Blocked unsafe URL</span>
+                          )}
                           <p className={styles.urlText}>{rec.linkedinUrl}</p>
                         </td>
                         <td className={styles.internshipDatesCell}>
@@ -622,7 +636,7 @@ export default function LinkedInVerifyPage() {
                       <span className={`${styles.statusBadge} ${styles[liStatusClass[rec.status]]}`}>{liStatusLabel[rec.status]}</span>
                     </div>
                     <div className={styles.cardRows}>
-                      <div className={styles.cardRow}><span className={styles.cardRowLabel}>🔗 Post</span><span className={styles.cardRowValue}><a href={rec.linkedinUrl} target="_blank" rel="noreferrer" className={styles.urlLink}><ExternalLink size={12} /> View Post</a></span></div>
+                      <div className={styles.cardRow}><span className={styles.cardRowLabel}>🔗 Post</span><span className={styles.cardRowValue}>{safeHref(rec.linkedinUrl) ? <a href={safeHref(rec.linkedinUrl)!} target="_blank" rel="noopener noreferrer" className={styles.urlLink}><ExternalLink size={12} /> View Post</a> : 'Blocked unsafe URL'}</span></div>
                       <div className={styles.cardRow}>
                         <span className={styles.cardRowLabel}>Period</span>
                         <span className={styles.cardRowValue}>
@@ -802,9 +816,13 @@ export default function LinkedInVerifyPage() {
                                     {/* Student submission */}
                                     <div className={styles.prRow}>
                                       <span className={styles.prRowLabel}>Student Submission</span>
-                                      <a href={rev.driveLink} target="_blank" rel="noreferrer" className={styles.urlLink}>
-                                        <ExternalLink size={12} /> Open Project
-                                      </a>
+                                      {safeHref(rev.driveLink) ? (
+                                        <a href={safeHref(rev.driveLink)!} target="_blank" rel="noopener noreferrer" className={styles.urlLink}>
+                                          <ExternalLink size={12} /> Open Project
+                                        </a>
+                                      ) : (
+                                        <span className={styles.dateNa}>Blocked unsafe URL</span>
+                                      )}
                                     </div>
                                     <p className={styles.prLinkText}>{rev.driveLink}</p>
 

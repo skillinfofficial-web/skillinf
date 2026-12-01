@@ -1,19 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
+import { generateRandomCode } from '@/lib/security';
 
-// ─── Generate a 7-char unique offer code ───────────────────────────────────
+// ─── Generate a 7-char unique offer code (CSPRNG) ──────────────────────────
 function generateCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%';
-  let code = '';
-  for (let i = 0; i < 7; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+  return generateRandomCode(7, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%');
 }
 
 // ─── GET — list all offer codes ────────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'offer-codes' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const codes = await db
@@ -29,7 +29,10 @@ export async function GET() {
 }
 
 // ─── POST — create a new offer code ────────────────────────────────────────
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'offer-codes', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
     const { discountPercent, limitType, limitValue, label } = body;
@@ -88,12 +91,15 @@ export async function POST(req: Request) {
 }
 
 // ─── PATCH — toggle active status (activate / deactivate) ───────────────────
-export async function PATCH(req: Request) {
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'offer-codes', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    if (!id)
-      return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(id))
+      return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
 
     const body = await req.json();
     const { active } = body;
@@ -113,12 +119,15 @@ export async function PATCH(req: Request) {
 }
 
 // ─── DELETE — deactivate an offer code ──────────────────────────────────────
-export async function DELETE(req: Request) {
+export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'offer-codes', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    if (!id)
-      return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(id))
+      return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
 
     const db = await getDatabase();
     await db.collection('offerCodes').updateOne(

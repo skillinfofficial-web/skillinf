@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { evaluateStudentLive, toISTMidnight, type ReminderCategory } from '@/lib/dueEval';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const RESEND_DAILY_QUOTA  = 100;
@@ -48,7 +49,10 @@ function emptyCategoryMap(): Record<ReminderCategory, CategoryStats> {
 }
 
 // GET /api/email-status — backend admin version of email stats + daily 8:00 AM reminder logs
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'email-status' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db  = await getDatabase();
     const now = new Date();

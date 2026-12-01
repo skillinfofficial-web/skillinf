@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const COLLECTION = 'SiteSettings';
 const KEY        = 'announcementBar';
@@ -8,7 +9,10 @@ const DEFAULT_MESSAGE =
   '🎓 Registrations Open — Next Internship Batch Starting Soon · Register Now → · Apply Before Slots End';
 
 // ── GET /api/announcement ────────────────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'announcement' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db  = await getDatabase();
     const doc = await db.collection(COLLECTION).findOne({ key: KEY });
@@ -25,6 +29,9 @@ export async function GET() {
 
 // ── PUT /api/announcement ────────────────────────────────────────────────────
 export async function PUT(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'announcement', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { message, enabled } = await req.json();
     if (typeof message !== 'string' || !message.trim())

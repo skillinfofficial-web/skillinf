@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { getClientIp, isRateLimited } from '@/lib/security';
 
-// POST /api/offer-code/validate  — validate an offer code (public, no auth needed)
+// POST /api/offer-code/validate  — validate an offer code (public, rate-limited)
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    if (isRateLimited(`offer-validate:${ip}`, 30, 15 * 60 * 1000)) {
+      return NextResponse.json({ success: false, message: 'Too many attempts. Please try again later.' }, { status: 429 });
+    }
+
     const { code } = await req.json();
     if (!code || typeof code !== 'string')
       return NextResponse.json({ success: false, message: 'Offer code is required.' }, { status: 400 });

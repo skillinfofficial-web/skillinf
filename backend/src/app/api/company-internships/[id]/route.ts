@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const YOUTUBE_REGEX =
   /^https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)[\w-]{11}|youtu\.be\/[\w-]{11})(?:[?&].*)?$/;
@@ -47,9 +48,12 @@ function validateWeek(w: WeekPayload, weekNum: number): string | null {
 
 // ── GET /api/company-internships/[id] ────────────────────────────────────────
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin(req, { pageKey: 'company-internships' });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id))
@@ -72,6 +76,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin(req, { pageKey: 'company-internships', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id))
@@ -127,9 +134,12 @@ export async function PUT(
 
 // ── DELETE /api/company-internships/[id] ─────────────────────────────────────
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin(req, { pageKey: 'company-internships', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id))

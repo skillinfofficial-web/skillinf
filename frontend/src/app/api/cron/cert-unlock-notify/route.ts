@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDatabase } from "@/lib/mongodb";
 import { sendMail } from "@/lib/mailer";
 import { toISTMidnight, addCalendarDays, fmtISTLong } from "@/lib/ist";
+import { constantTimeEqualStr, escapeHtml } from "@/lib/security";
 
 const istNow = () =>
   new Date().toLocaleString("en-IN", {
@@ -11,6 +12,9 @@ const istNow = () =>
   });
 
 function buildCertUnlockEmail(name: string, domain: string, endDateFmt: string): string {
+  const safeName   = escapeHtml(name);
+  const safeDomain = escapeHtml(domain);
+  const safeDate   = escapeHtml(endDateFmt);
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
@@ -24,17 +28,17 @@ function buildCertUnlockEmail(name: string, domain: string, endDateFmt: string):
           <h1 style="color:#fff;font-size:1.5rem;font-weight:800;margin:0;">Your Certificate is Now Available!</h1>
         </td></tr>
         <tr><td style="padding:36px 40px;">
-          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
           <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">
-            Congratulations! Your <strong>${domain}</strong> internship has reached its end date
-            (<strong>${endDateFmt}</strong>). Your e-certificate download is now
+            Congratulations! Your <strong>${safeDomain}</strong> internship has reached its end date
+            (<strong>${safeDate}</strong>). Your e-certificate download is now
             <strong style="color:#059669;">unlocked</strong>.
           </p>
           <table cellpadding="0" cellspacing="0" style="margin:0 0 28px;width:100%;">
             <tr>
               <td style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:16px 24px;text-align:center;">
                 <p style="margin:0;font-size:0.8rem;color:#065f46;font-weight:700;letter-spacing:0.05em;">INTERNSHIP END DATE REACHED</p>
-                <p style="margin:6px 0 0;font-size:1.15rem;font-weight:800;color:#047857;">${endDateFmt}</p>
+                <p style="margin:6px 0 0;font-size:1.15rem;font-weight:800;color:#047857;">${safeDate}</p>
               </td>
             </tr>
           </table>
@@ -68,9 +72,9 @@ function buildCertUnlockEmail(name: string, domain: string, endDateFmt: string):
 }
 
 export async function GET(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET ?? "";
-  const authHeader = req.headers.get("authorization");
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  const cronSecret = process.env.CRON_SECRET?.trim() ?? "";
+  const authHeader = req.headers.get("authorization")?.trim() ?? "";
+  if (!cronSecret || !constantTimeEqualStr(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
   }
 

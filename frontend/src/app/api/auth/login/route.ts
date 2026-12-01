@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { signToken, setAuthCookie } from '@/lib/auth';
 import { hashSecret, isLegacyBcryptHash, verifySecret } from '@/lib/passwordHash';
+import { getClientIp, isRateLimited } from '@/lib/security';
 import type { Document } from 'mongodb';
 
 async function verifyUserPassword(
@@ -18,9 +19,6 @@ async function verifyUserPassword(
 
   if (typeof user.passwordHash === 'string' && user.passwordHash) {
     if (await checkHash(user.passwordHash)) return true;
-  }
-  if (typeof user.password === 'string' && user.password) {
-    return rawPassword === user.password;
   }
   // Legacy accounts created before resume verification & custom dashboard passwords
   if (typeof user.mobileHash === 'string' && user.mobileHash) {
@@ -75,6 +73,13 @@ export async function POST(req: Request) {
     const db = await getDatabase();
     const emailNorm = email.trim().toLowerCase();
     const rawPassword = password.trim();
+    const ip = getClientIp(req);
+    if (isRateLimited(`login:${ip}:${emailNorm}`, 15, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        { success: false, message: 'Too many login attempts. Please wait a few minutes and try again.' },
+        { status: 429 },
+      );
+    }
     const hashCache = new Map<string, boolean>();
 
     // ── Find ALL enrollments for this email ─────────────────────────────────
@@ -88,7 +93,6 @@ export async function POST(req: Request) {
             email: 1,
             domain: 1,
             mobileHash: 1,
-            password: 1,
             passwordHash: 1,
             resumeverify: 1,
             resumeStatus: 1,
@@ -101,7 +105,7 @@ export async function POST(req: Request) {
       .toArray();
 
     if (allUsers.length === 0) {
-      return NextResponse.json({ success: false, message: 'No account found with this email.' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Invalid email or password.' }, { status: 401 });
     }
 
     // Separate enrollments eligible to sign in (resumeverify === true OR legacy without resumeverify === false)
@@ -124,10 +128,7 @@ export async function POST(req: Request) {
       }
       const valid = await verifyUserPassword(picked, rawPassword, hashCache);
       if (!valid) {
-        const msg = picked.resumeverify === true
-          ? 'Incorrect password. Please use the 10-character password sent in your verification email.'
-          : 'Incorrect password. Use your registered mobile number.';
-        return NextResponse.json({ success: false, message: msg }, { status: 401 });
+        return NextResponse.json({ success: false, message: 'Invalid email or password.' }, { status: 401 });
       }
 
       await upgradeLegacyHashesIfNeeded(db, picked, rawPassword);
@@ -150,11 +151,7 @@ export async function POST(req: Request) {
     }
 
     if (matchingUsers.length === 0) {
-      const usesNewPassword = eligibleUsers.some(u => u.resumeverify === true || Boolean(u.passwordHash));
-      const msg = usesNewPassword
-        ? 'Incorrect password. Please use the password sent in your verification email (or your registered mobile number for older accounts).'
-        : 'Incorrect password. Use your registered mobile number.';
-      return NextResponse.json({ success: false, message: msg }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Invalid email or password.' }, { status: 401 });
     }
 
     // ── Multiple verified domains: need user to pick one ────────────────────

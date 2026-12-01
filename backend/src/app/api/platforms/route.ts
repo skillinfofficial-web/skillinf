@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/platforms ────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'platforms' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const platforms = await db
@@ -23,12 +27,16 @@ export async function GET() {
 
 // ── POST /api/platforms ───────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'platforms', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { name, image } = await req.json();
     if (!name?.trim())
       return NextResponse.json({ success: false, message: 'Platform name is required.' }, { status: 400 });
-    if (!image)
-      return NextResponse.json({ success: false, message: 'Platform image is required.' }, { status: 400 });
+    if (!image || typeof image !== 'string' || image.length > 6 * 1024 * 1024 ||
+        (!/^data:image\/(webp|png|jpeg);base64,/i.test(image) && !/^https?:\/\//i.test(image)))
+      return NextResponse.json({ success: false, message: 'Valid platform image is required.' }, { status: 400 });
 
     const db = await getDatabase();
     const now = new Date();
@@ -47,10 +55,13 @@ export async function POST(req: NextRequest) {
 
 // ── DELETE /api/platforms ─────────────────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'platforms', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await req.json();
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     const db = await getDatabase();
     const result = await db.collection('platforms').deleteOne({ _id: new ObjectId(id) });
     if (result.deletedCount === 0)

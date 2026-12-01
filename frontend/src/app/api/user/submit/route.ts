@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/auth';
-import { istTimestamps } from '@/lib/ist';
+import { isSafeHttpUrl } from '@/lib/security';
 
 export async function POST(req: Request) {
   try {
@@ -17,8 +17,8 @@ export async function POST(req: Request) {
     if (!driveLink?.trim()) {
       return NextResponse.json({ success: false, message: 'Please paste your Google Drive / project link.' }, { status: 400 });
     }
-    try { new URL(driveLink.trim()); } catch {
-      return NextResponse.json({ success: false, message: 'Please enter a valid URL.' }, { status: 400 });
+    if (!isSafeHttpUrl(driveLink)) {
+      return NextResponse.json({ success: false, message: 'Please enter a valid https:// or http:// URL.' }, { status: 400 });
     }
 
     const stepKey = `step${step}` as 'step1' | 'step2' | 'step3' | 'step4';

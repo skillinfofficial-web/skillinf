@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/programs ─────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'programs' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const items = await db.collection('programs').find({}).sort({ createdAt: -1 }).toArray();
@@ -19,6 +23,9 @@ export async function GET() {
 
 // ── POST /api/programs ────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'programs', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { name, startDate, endDate, platformName, platformImage, link } = await req.json();
     if (!name?.trim())
@@ -58,10 +65,13 @@ export async function POST(req: NextRequest) {
 
 // ── PUT /api/programs  (edit) ─────────────────────────────────
 export async function PUT(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'programs', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id, name, startDate, endDate, platformName, platformImage, link } = await req.json();
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     if (!name?.trim())
       return NextResponse.json({ success: false, message: 'Program name is required.' }, { status: 400 });
     if (!startDate || !endDate)
@@ -98,10 +108,13 @@ export async function PUT(req: NextRequest) {
 
 // ── DELETE /api/programs ──────────────────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'programs', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await req.json();
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     const db = await getDatabase();
     const result = await db.collection('programs').deleteOne({ _id: new ObjectId(id) });
     if (result.deletedCount === 0)

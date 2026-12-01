@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   compress: true,
   images: {
-    dangerouslyAllowSVG: true,
+    dangerouslyAllowSVG: false,
     remotePatterns: [],
     formats: ['image/webp'],          // serve WebP by default
     minimumCacheTTL: 31536000,        // cache images for 1 year
@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
             value: "camera=(), microphone=(), geolocation=()",
           },
           {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+          {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
@@ -48,6 +52,8 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: https: blob:",
               "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://*.cashfree.com",
               "frame-src 'self' https://*.cashfree.com https://www.youtube.com https://www.youtube-nocookie.com",
+              "object-src 'none'",
+              "frame-ancestors 'self'",
             ].join("; "),
           },
         ],

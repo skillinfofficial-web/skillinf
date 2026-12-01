@@ -1,27 +1,17 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { generateRandomCode, requireAdminKey } from '@/lib/security';
 
-// ─── Admin key guard ────────────────────────────────────────────────────────
-function isAdmin(req: Request) {
-  const auth = req.headers.get('x-admin-key');
-  return auth === (process.env.ADMIN_KEY ?? 'Skillinf-admin-2024');
-}
-
-// ─── Generate a 7-char unique offer code ───────────────────────────────────
+// ─── Generate a 7-char unique offer code (CSPRNG) ──────────────────────────
 function generateCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%';
-  let code = '';
-  for (let i = 0; i < 7; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+  return generateRandomCode(7, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%');
 }
 
 // ─── GET — list all offer codes ────────────────────────────────────────────
 export async function GET(req: Request) {
-  if (!isAdmin(req))
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
 
   try {
     const db = await getDatabase();
@@ -39,8 +29,8 @@ export async function GET(req: Request) {
 
 // ─── POST — create a new offer code ────────────────────────────────────────
 export async function POST(req: Request) {
-  if (!isAdmin(req))
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
 
   try {
     const body = await req.json();
@@ -105,14 +95,14 @@ export async function POST(req: Request) {
 
 // ─── DELETE — deactivate / delete an offer code ─────────────────────────────
 export async function DELETE(req: Request) {
-  if (!isAdmin(req))
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
 
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    if (!id)
-      return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(id))
+      return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
 
     const db = await getDatabase();
     await db.collection('offerCodes').updateOne(
@@ -128,14 +118,14 @@ export async function DELETE(req: Request) {
 
 // ─── PATCH — toggle active status (activate / deactivate) ───────────────────
 export async function PATCH(req: Request) {
-  if (!isAdmin(req))
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
 
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    if (!id)
-      return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(id))
+      return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
 
     const body = await req.json();
     const { active } = body;

@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { sendMail } from '@/lib/mailer';
+import { requireAdmin } from '@/lib/adminAuth';
+import { escapeHtml } from '@/lib/security';
 
 // GET — all LinkedIn verification submissions
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db      = await getDatabase();
     const records = await db.collection('linkedin_verify').find({}).sort({ createdAt: -1 }).toArray();
@@ -44,9 +49,12 @@ export async function GET() {
 
 // PATCH — verify or unverify a submission
 export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { userId, action } = await req.json() as { userId: string; action: 'verify' | 'unverify' };
-    if (!userId || !['verify', 'unverify'].includes(action)) {
+    if (!userId || !ObjectId.isValid(userId) || !['verify', 'unverify'].includes(action)) {
       return NextResponse.json({ success: false, message: 'Invalid payload.' }, { status: 400 });
     }
 
@@ -58,7 +66,7 @@ export async function PATCH(req: NextRequest) {
 
     // Fetch student record FIRST (before update) so we always have name & email
     const record       = await db.collection('linkedin_verify').findOne({ userId });
-    const studentName  = (record?.name  as string | undefined) ?? 'Student';
+    const studentName  = escapeHtml((record?.name  as string | undefined) ?? 'Student');
     const studentEmail = (record?.email as string | undefined) ?? '';
 
     // Update user and linkedin_verify collections

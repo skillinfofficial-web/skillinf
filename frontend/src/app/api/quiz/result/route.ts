@@ -3,37 +3,65 @@ import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/auth';
 
+const PASS_THRESHOLD = 60;
+
 export async function POST(req: Request) {
   try {
     const auth = await getAuthUser();
     if (!auth) return NextResponse.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
 
-    const body = await req.json() as { week: number; passed: boolean; score: number };
-    const { week, passed, score } = body;
+    const body = await req.json() as { week: number; answers: (number | null)[] };
+    const { week, answers } = body;
 
-    if (typeof week !== 'number' || week < 1 || week > 20) {
+    if (typeof week !== 'number' || !Number.isInteger(week) || week < 1 || week > 4) {
       return NextResponse.json({ success: false, message: 'Invalid week.' }, { status: 400 });
     }
-    if (typeof passed !== 'boolean') {
-      return NextResponse.json({ success: false, message: 'Invalid passed value.' }, { status: 400 });
+    if (!Array.isArray(answers)) {
+      return NextResponse.json({ success: false, message: 'Answers array is required.' }, { status: 400 });
     }
 
     const db  = await getDatabase();
     const now = new Date();
-
-    // Increment attempts counter atomically, only update passed=true if truly passed
-    // (once passed, never downgrade back to false on a later failed retry)
     const weekKey = `week_${week}`;
 
-    // Fetch current doc to know existing state
     const existing = await db.collection('users').findOne(
       { _id: new ObjectId(auth.userId) },
-      { projection: { [`quizStatus.${weekKey}.passed`]: 1, [`quizStatus.${weekKey}.attempts`]: 1 } }
+      {
+        projection: {
+          domain: 1,
+          linkedinVerified: 1,
+          steps: 1,
+          [`quizStatus.${weekKey}.passed`]: 1,
+          [`quizStatus.${weekKey}.passedAt`]: 1,
+          [`quizStatus.${weekKey}.attempts`]: 1,
+        },
+      },
     );
 
     if (!existing) {
       return NextResponse.json({ success: false, message: 'User not found.' }, { status: 404 });
     }
+
+    const liVerified = existing.linkedinVerified === true || existing.linkedinVerified === 'approved';
+    const steps = (existing.steps ?? {}) as Record<string, boolean | undefined>;
+    if (!liVerified || (week > 1 && !steps[`step${week - 1}`])) {
+      return NextResponse.json({ success: false, message: 'Complete prerequisite steps first.' }, { status: 403 });
+    }
+
+    const course = await db.collection('CompanyInternships').findOne({ name: existing.domain });
+    const weekDoc = (course?.weeks as { week: number; quizQuestions?: { correctIndex: number }[] }[] | undefined)
+      ?.find(w => w.week === week);
+    const qs = weekDoc?.quizQuestions ?? [];
+    if (qs.length === 0) {
+      return NextResponse.json({ success: false, message: 'Quiz not configured for this week.' }, { status: 404 });
+    }
+
+    let correctCount = 0;
+    for (let i = 0; i < qs.length; i++) {
+      if (answers[i] === qs[i].correctIndex) correctCount++;
+    }
+    const score = Math.round((correctCount / qs.length) * 100);
+    const passed = score >= PASS_THRESHOLD;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const currentWeekData = (existing.quizStatus as any)?.[weekKey];
@@ -52,24 +80,28 @@ export async function POST(req: Request) {
       }),
     };
 
-    // Only set passed=true if passed; never set passed=false if they already passed once
     if (passed) {
       updateFields[`quizStatus.${weekKey}.passed`]   = true;
       updateFields[`quizStatus.${weekKey}.passedAt`] = alreadyPassed
-        ? currentWeekData.passedAt   // keep original pass timestamp
+        ? currentWeekData.passedAt
         : now;
     } else if (!alreadyPassed) {
-      // Not yet passed and failed again — record false
       updateFields[`quizStatus.${weekKey}.passed`] = false;
     }
-    // If alreadyPassed and they failed a retry → do nothing to passed/passedAt
 
     await db.collection('users').updateOne(
       { _id: new ObjectId(auth.userId) },
       { $set: updateFields }
     );
 
-    return NextResponse.json({ success: true, alreadyPassed });
+    return NextResponse.json({
+      success: true,
+      passed,
+      score,
+      correctCount,
+      totalQuestions: qs.length,
+      alreadyPassed,
+    });
   } catch (e) {
     console.error('[POST /api/quiz/result]', e);
     return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });

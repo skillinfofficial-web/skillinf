@@ -1,4 +1,5 @@
 import { toISTMidnight, addCalendarDays, fmtISTLong } from '@/lib/ist';
+import { escapeHtml } from '@/lib/security';
 
 /**
  * Parse a "YYYY-MM-DD" string into a midnight UTC Date representing that IST calendar day.
@@ -101,6 +102,8 @@ export function buildReminderEmail(
   dueDate: Date,
   domain: string,
 ): string {
+  const safeName   = escapeHtml(name);
+  const safeDomain = escapeHtml(domain);
   const dueFmt = fmtISTLong(dueDate);
   return wrapEmailLayout({
     headerBg: 'linear-gradient(135deg,#f59e0b 0%,#d97706 100%)',
@@ -111,10 +114,10 @@ export function buildReminderEmail(
     ctaText: 'Submit My Project',
     accentColor: '#f59e0b',
     bodyHtml: `
-      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
       <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">
         This is a friendly reminder that your <strong>Week ${step} project submission</strong>
-        for your <strong>${domain}</strong> internship is due <strong>tomorrow (${dueFmt})</strong>.
+        for your <strong>${safeDomain}</strong> internship is due <strong>tomorrow (${dueFmt})</strong>.
       </p>
       <table cellpadding="0" cellspacing="0" style="margin:0 0 28px;width:100%;">
         <tr>
@@ -143,6 +146,8 @@ export function buildDueTodayEmail(
   dueDate: Date,
   domain: string,
 ): string {
+  const safeName   = escapeHtml(name);
+  const safeDomain = escapeHtml(domain);
   const dueFmt = fmtISTLong(dueDate);
   return wrapEmailLayout({
     headerBg: 'linear-gradient(135deg,#ea580c 0%,#c2410c 100%)',
@@ -153,10 +158,10 @@ export function buildDueTodayEmail(
     ctaText: `Upload Week ${step} Project`,
     accentColor: '#ea580c',
     bodyHtml: `
-      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
       <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">
         Today (<strong>${dueFmt}</strong>) is the due date for your <strong>Week ${step} project submission</strong>
-        in your <strong>${domain}</strong> internship, and you have not uploaded your project yet.
+        in your <strong>${safeDomain}</strong> internship, and you have not uploaded your project yet.
       </p>
       <table cellpadding="0" cellspacing="0" style="margin:0 0 28px;width:100%;">
         <tr>
@@ -184,6 +189,8 @@ export function buildOverdueEmail(
   pendingDueDate: Date,
   domain: string,
 ): string {
+  const safeName   = escapeHtml(name);
+  const safeDomain = escapeHtml(domain);
   const dueFmt = fmtISTLong(pendingDueDate);
   return wrapEmailLayout({
     headerBg: 'linear-gradient(135deg,#ef4444 0%,#b91c1c 100%)',
@@ -194,9 +201,9 @@ export function buildOverdueEmail(
     ctaText: `Upload Week ${pendingStep} Now`,
     accentColor: '#ef4444',
     bodyHtml: `
-      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
       <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">
-        Your <strong>Week ${pendingStep} project submission</strong> for your <strong>${domain}</strong> internship
+        Your <strong>Week ${pendingStep} project submission</strong> for your <strong>${safeDomain}</strong> internship
         has exceeded its due date (<strong>${dueFmt}</strong>), and we still haven&apos;t received your upload.
       </p>
       <table cellpadding="0" cellspacing="0" style="margin:0 0 28px;width:100%;">
@@ -229,6 +236,8 @@ export function buildOverdueWarningEmail(
   domain: string,
   isNextDueToday = false,
 ): string {
+  const safeName   = escapeHtml(name);
+  const safeDomain = escapeHtml(domain);
   const nextDueFmt = fmtISTLong(nextDueDate);
   const timingPhrase = isNextDueToday
     ? `and today you have reached your <strong>Week ${nextStep} due date (${nextDueFmt})</strong>`
@@ -243,10 +252,10 @@ export function buildOverdueWarningEmail(
     ctaText: `Submit Week ${pendingStep} Immediately`,
     accentColor: '#dc2626',
     bodyHtml: `
-      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+      <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
       <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 20px;">
         Your <strong>Week ${pendingStep} project submission due date has already crossed</strong>
-        for your <strong>${domain}</strong> internship, ${timingPhrase} —
+        for your <strong>${safeDomain}</strong> internship, ${timingPhrase} —
         yet Week ${pendingStep} is still not uploaded.
       </p>
       <table cellpadding="0" cellspacing="0" style="margin:0 0 28px;width:100%;">

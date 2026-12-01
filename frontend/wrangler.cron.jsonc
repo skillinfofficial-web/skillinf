@@ -33,5 +33,5 @@
     "FRONTEND_ORIGIN": "https://www.skillinf.in"
   }
   // Required secrets (add via Cloudflare Dashboard on BOTH `skillinf` and `skillinf-cron`):
-  //   CRON_SECRET = skillinf_cron_2026_secret_key
+  //   CRON_SECRET = <set a strong random secret in Cloudflare Dashboard>
 }

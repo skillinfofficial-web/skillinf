@@ -5,9 +5,6 @@ import { useRouter } from 'next/navigation';
 import { Leaf, Mail, Lock, AlertCircle } from 'lucide-react';
 import styles from './login.module.css';
 
-const ADMIN_EMAIL    = 'skillinfofficial@gmail.com';
-const ADMIN_PASSWORD = 'skillinf@20042006';
-
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email,    setEmail]    = useState('');
@@ -20,21 +17,8 @@ export default function AdminLoginPage() {
     setError('');
     setLoading(true);
 
-    await new Promise((r) => setTimeout(r, 300));
-
-    const emailNorm = email.trim().toLowerCase();
-
-    // ── 1. Master admin ───────────────────────────────────────────────────────
-    if (emailNorm === ADMIN_EMAIL.toLowerCase() && password === ADMIN_PASSWORD) {
-      const expires = new Date(Date.now() + 8 * 60 * 60 * 1000).toUTCString();
-      document.cookie = `admin_session=master; path=/; expires=${expires}; SameSite=Strict`;
-      document.cookie = `admin_role=master; path=/; expires=${expires}; SameSite=Strict`;
-      router.push('/admin');
-      return;
-    }
-
-    // ── 2. Sub-admin credential check via API ─────────────────────────────────
     try {
+      const emailNorm = email.trim().toLowerCase();
       const res  = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -42,20 +26,24 @@ export default function AdminLoginPage() {
       });
       const data = await res.json();
       if (data.success) {
-        const expires = new Date(Date.now() + 8 * 60 * 60 * 1000).toUTCString();
-        document.cookie = `admin_session=sub; path=/; expires=${expires}; SameSite=Strict`;
-        document.cookie = `admin_role=sub; path=/; expires=${expires}; SameSite=Strict`;
-        // Store permissions in sessionStorage so sidebar can read them
-        sessionStorage.setItem('admin_permissions', JSON.stringify(data.permissions));
-        sessionStorage.setItem('admin_label',       data.label ?? '');
-        sessionStorage.setItem('admin_email',       emailNorm);
+        if (data.role === 'sub') {
+          sessionStorage.setItem('admin_permissions', JSON.stringify(data.permissions ?? []));
+          sessionStorage.setItem('admin_label',       data.label ?? '');
+          sessionStorage.setItem('admin_email',       data.email ?? emailNorm);
+        } else {
+          sessionStorage.removeItem('admin_permissions');
+          sessionStorage.setItem('admin_label', 'Master Admin');
+          sessionStorage.setItem('admin_email', data.email ?? emailNorm);
+        }
         router.push('/admin');
         return;
       }
-    } catch { /* fall through */ }
-
-    setError('Invalid email or password. Please try again.');
-    setLoading(false);
+      setError(data.message || 'Invalid email or password. Please try again.');
+    } catch {
+      setError('Unable to reach authentication service. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

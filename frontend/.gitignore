@@ -6,6 +6,7 @@ build/
 
 # Cloudflare dev secrets (never commit real secrets)
 .dev.vars
+.env*
 
 # wrangler.jsonc and open-next.config.ts ARE committed intentionally
 # (do NOT add them here — the committed versions prevent migrate from overwriting them)

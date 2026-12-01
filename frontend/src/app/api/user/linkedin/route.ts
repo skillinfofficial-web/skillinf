@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/auth';
+import { isValidLinkedInUrl } from '@/lib/security';
 
 export async function POST(req: Request) {
   try {
@@ -11,11 +12,8 @@ export async function POST(req: Request) {
     const { url } = await req.json();
     if (!url?.trim()) return NextResponse.json({ success: false, message: 'Please enter a LinkedIn URL.' }, { status: 400 });
 
-    // Accept LinkedIn posts (/posts/), articles (/pulse/), and short links (lnkd.in/p/)
-    const isLinkedinPost    = url.includes('linkedin.com/posts/');
-    const isLinkedinArticle = url.includes('linkedin.com/pulse/');
-    const isLinkedinShort   = /https?:\/\/(?:www\.)?lnkd\.in\/p\/[A-Za-z0-9_-]+\/?/.test(url);
-    if (!isLinkedinPost && !isLinkedinArticle && !isLinkedinShort) {
+    // Accept LinkedIn posts (/posts/), articles (/pulse/), and short links (lnkd.in/p/) with strict protocol+host validation
+    if (!isValidLinkedInUrl(url)) {
       return NextResponse.json({
         success: false,
         message: 'Please enter a valid LinkedIn URL — post (linkedin.com/posts/…), article (linkedin.com/pulse/…), or short link (lnkd.in/p/…).',

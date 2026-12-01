@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { sendMail } from '@/lib/mailer';
+import { requireAdmin } from '@/lib/adminAuth';
+import { escapeHtml } from '@/lib/security';
 
 const istNow = () => new Date().toLocaleString('en-IN', {
   timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short',
@@ -9,7 +11,10 @@ const istNow = () => new Date().toLocaleString('en-IN', {
 });
 
 // ── GET /api/project-reviews ──────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const reviews = await db
@@ -84,6 +89,7 @@ export async function GET() {
 
 // ── Approval email HTML ───────────────────────────────────────
 function buildApprovalEmail(name: string, step: number, allDone: boolean): string {
+  const safeName = escapeHtml(name);
   const nextStep = step + 1;
   const bodyText = allDone
     ? `Congratulations! You have successfully completed <strong>all 4 weeks</strong> of your internship. Your e-certificate is now unlocked — log in to download it.`
@@ -107,7 +113,7 @@ function buildApprovalEmail(name: string, step: number, allDone: boolean): strin
 
         <!-- Body -->
         <tr><td style="padding:36px 40px;">
-          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
           <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">${bodyText}</p>
 
           ${!allDone ? `
@@ -151,9 +157,12 @@ function buildApprovalEmail(name: string, step: number, allDone: boolean): strin
 
 // ── PATCH /api/project-reviews  (approve / reject) ───────────
 export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { reviewId, action } = await req.json(); // action: 'approve' | 'reject'
-    if (!reviewId || !['approve', 'reject'].includes(action)) {
+    if (!reviewId || !ObjectId.isValid(String(reviewId)) || !['approve', 'reject'].includes(action)) {
       return NextResponse.json({ success: false, message: 'Invalid request.' }, { status: 400 });
     }
 

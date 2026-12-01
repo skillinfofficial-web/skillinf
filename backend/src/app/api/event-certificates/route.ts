@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/event-certificates ──────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const db    = await getDatabase();
     const items = await db.collection('event_certificates').find({}).sort({ createdAt: -1 }).toArray();
@@ -19,6 +23,9 @@ export async function GET() {
 
 // ── POST /api/event-certificates ─────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
     const { programId, programName, templates, participants, prizes, contents } = body;
@@ -51,12 +58,15 @@ export async function POST(req: NextRequest) {
 
 // ── PUT /api/event-certificates ──────────────────────────────
 export async function PUT(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
     const { id, programId, programName, templates, participants, prizes, contents } = body;
 
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     if (!programId?.trim())
       return NextResponse.json({ success: false, message: 'Program is required.' }, { status: 400 });
     if (!Array.isArray(templates) || templates.length === 0)
@@ -88,10 +98,13 @@ export async function PUT(req: NextRequest) {
 
 // ── DELETE /api/event-certificates ───────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await req.json();
-    if (!id)
-      return NextResponse.json({ success: false, message: 'ID is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id)))
+      return NextResponse.json({ success: false, message: 'Valid ID is required.' }, { status: 400 });
     const db     = await getDatabase();
     const result = await db.collection('event_certificates').deleteOne({ _id: new ObjectId(id) });
     if (result.deletedCount === 0)

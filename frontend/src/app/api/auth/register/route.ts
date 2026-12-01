@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { istTimestamps } from '@/lib/ist';
-import { generateStudentPassword } from '@/lib/studentPassword';
 import { hashSecret, isLegacyBcryptHash, verifySecret } from '@/lib/passwordHash';
+import { signScopedToken } from '@/lib/auth';
+import { generateRandomCode, generateRandomPassword, getClientIp, isRateLimited } from '@/lib/security';
 
 const FALLBACK_DOMAINS = [
   'AI & Machine Learning', 'Data Science', 'Web Development', 'Full Stack Development',
@@ -10,10 +11,7 @@ const FALLBACK_DOMAINS = [
 ];
 
 function genReferralCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'SKL';
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
+  return 'SKL' + generateRandomCode(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
 }
 
 function isValidHttpUrl(raw: string): boolean {
@@ -27,6 +25,11 @@ function isValidHttpUrl(raw: string): boolean {
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    if (isRateLimited(`register:${ip}`, 20, 15 * 60 * 1000)) {
+      return err('Too many requests. Please try again later.', 429);
+    }
+
     const {
       name, email, mobileNumber, domain, startDate,
       referralCode, collegeUniversity, resumeLink,
@@ -78,7 +81,7 @@ export async function POST(req: Request) {
 
     if (existingUser) {
       const mobileMatches = await verifySecret(mobileNumber.trim(), (existingUser.mobileHash as string) ?? '');
-      if (!mobileMatches) return err('This email is registered with a different mobile number.', 401);
+      if (!mobileMatches) return err('Unable to verify existing account details for this email.', 401);
       mobileHash = isLegacyBcryptHash((existingUser.mobileHash as string) ?? '')
         ? await hashSecret(mobileNumber.trim())
         : (existingUser.mobileHash as string);
@@ -98,7 +101,7 @@ export async function POST(req: Request) {
     }
 
     const finalName = existingUser ? (existingUser.name as string) : name.trim();
-    const generatedPassword = generateStudentPassword(finalName, mobileNumber.trim());
+    const generatedPassword = generateRandomPassword(12);
     const passwordHash = await hashSecret(generatedPassword);
 
     const now = new Date();
@@ -113,7 +116,6 @@ export async function POST(req: Request) {
       email:               emailNorm,
       mobileNumber:        mobileNumber.trim(),
       mobileHash,
-      password:            generatedPassword,
       passwordHash,
       domain,
       startDate,
@@ -138,10 +140,13 @@ export async function POST(req: Request) {
       ...istTimestamps('registeredAt'),   // registeredAt + registeredAtIST
     });
 
+    const userIdStr = result.insertedId.toString();
+    const waToken = signScopedToken('wa_join', userIdStr, 3600);
     const isAdditional = !!existingUser;
     return NextResponse.json({
       success: true,
-      userId: result.insertedId.toString(),
+      userId: userIdStr,
+      waToken,
       hasJoinedWhatsapp: existingUser?.hasJoinedWhatsapp === true,
       message: isAdditional
         ? `Successfully submitted for ${domain}! Our team will verify your resume and email you.`

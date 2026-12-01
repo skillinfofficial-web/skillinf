@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { COURSE_SEEDS } from '@/lib/courseSeeds';
+import { requireAdminKey } from '@/lib/security';
 
 // GET /api/admin/seed-courses
 // Call this once to populate the courseDomains collection.
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
+
   try {
     const db         = await getDatabase();
     const collection = db.collection('courseDomains');

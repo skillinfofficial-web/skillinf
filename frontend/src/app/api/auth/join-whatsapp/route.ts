@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUser, verifyScopedToken } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 
 export async function POST(req: Request) {
@@ -22,28 +22,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true });
     }
 
-    // Allow marking hasJoinedWhatsapp right after Sign-Up (before resume verification / login)
-    let userId: string | undefined;
+    // Allow marking hasJoinedWhatsapp right after Sign-Up via signed waToken
+    let rawToken: string | undefined;
     try {
       const body = await req.json();
-      userId = typeof body?.userId === 'string' ? body.userId.trim() : undefined;
+      rawToken = typeof body?.userId === 'string' ? body.userId.trim() : undefined;
     } catch {
-      userId = undefined;
+      rawToken = undefined;
     }
 
-    if (!userId) {
+    if (!rawToken) {
       return NextResponse.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
     }
 
-    let objId: ObjectId;
-    try {
-      objId = new ObjectId(userId);
-    } catch {
-      return NextResponse.json({ success: false, message: 'Invalid user ID.' }, { status: 400 });
+    const scoped = verifyScopedToken(rawToken, 'wa_join');
+    if (!scoped || !ObjectId.isValid(scoped.userId)) {
+      return NextResponse.json({ success: false, message: 'Invalid or expired token.' }, { status: 401 });
     }
 
     await db.collection('users').updateOne(
-      { _id: objId },
+      { _id: new ObjectId(scoped.userId) },
       { $set: { hasJoinedWhatsapp: true, updatedAt: now, updatedAtIST } },
     );
 

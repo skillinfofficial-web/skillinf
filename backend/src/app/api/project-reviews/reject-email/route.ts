@@ -2,16 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { sendMail } from '@/lib/mailer';
+import { requireAdmin } from '@/lib/adminAuth';
+import { escapeHtml } from '@/lib/security';
 
 const REJECT_SUBJECT = 'Project Submission Rejected — Action Required | Skillinf';
 
 function buildRejectEmail(name: string, step: number, customContent: string): string {
+  const safeName = escapeHtml(name);
   // Convert plain text line-breaks to <br> for HTML
-  const htmlContent = customContent
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br/>');
+  const htmlContent = escapeHtml(customContent).replace(/\n/g, '<br/>');
 
   return `
 <!DOCTYPE html>
@@ -30,7 +29,7 @@ function buildRejectEmail(name: string, step: number, customContent: string): st
 
         <!-- Body -->
         <tr><td style="padding:36px 40px;">
-          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+          <p style="font-size:1rem;color:#0f172a;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
           <p style="font-size:0.95rem;color:#334155;line-height:1.7;margin:0 0 24px;">${htmlContent}</p>
 
           <!-- Action card -->
@@ -67,12 +66,15 @@ function buildRejectEmail(name: string, step: number, customContent: string): st
 
 // POST /api/project-reviews/reject-email
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'linkedin-verify', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const { reviewId, content } = await req.json();
 
-    if (!reviewId || !content?.trim()) {
+    if (!reviewId || !ObjectId.isValid(String(reviewId)) || !content?.trim()) {
       return NextResponse.json(
-        { success: false, message: 'reviewId and content are required.' },
+        { success: false, message: 'Valid reviewId and content are required.' },
         { status: 400 }
       );
     }

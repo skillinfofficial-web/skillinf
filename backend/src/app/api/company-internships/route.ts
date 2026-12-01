@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 // ── YouTube URL validation ────────────────────────────────────────────────────
 const YOUTUBE_REGEX =
@@ -55,7 +56,10 @@ function validatePayload(data: CompanyInternshipPayload): string | null {
 }
 
 // ── GET /api/company-internships ─────────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'company-internships' });
+  if ('error' in auth) return auth.error;
+
   try {
     const db = await getDatabase();
     const items = await db
@@ -75,6 +79,9 @@ export async function GET() {
 
 // ── POST /api/company-internships ────────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req, { pageKey: 'company-internships', requireEdit: true });
+  if ('error' in auth) return auth.error;
+
   try {
     const data: CompanyInternshipPayload = await req.json();
     const validationError = validatePayload(data);

@@ -23,6 +23,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'No record found for this certificate ID.' }, { status: 404 });
     }
 
+    const isCompletedAndPaid = Boolean(
+      user.certificateUnlocked === true && user.paymentDone === true
+    );
+
+    if (!isCompletedAndPaid) {
+      return NextResponse.json({
+        success: false,
+        verified: false,
+        message: 'Certificate has not been unlocked or completed yet for this ID.',
+      }, { status: 404 });
+    }
+
     // Return safe public fields only — no password hash, no email exposure
     return NextResponse.json({
       success:  true,
@@ -37,7 +49,7 @@ export async function GET(req: NextRequest) {
           user.steps?.step1, user.steps?.step2,
           user.steps?.step3, user.steps?.step4,
         ].filter(Boolean).length,
-        certificateUnlocked: user.certificateUnlocked ?? false,
+        certificateUnlocked: true,
         issuedAt: user.createdAt ?? null,
       },
     });

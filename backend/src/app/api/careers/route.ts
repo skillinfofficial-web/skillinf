@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const istNow = () =>
   new Date().toLocaleString('en-IN', {
@@ -9,7 +10,10 @@ const istNow = () =>
   });
 
 // ── GET /api/careers ──────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const db   = await getDatabase();
     const jobs = await db.collection('careers').find({}).sort({ createdAt: -1 }).toArray();
@@ -25,6 +29,9 @@ export async function GET() {
 
 // ── POST /api/careers  (create job) ──────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
     const {
@@ -70,17 +77,30 @@ export async function POST(req: NextRequest) {
 
 // ── PATCH /api/careers  (toggle status / update) ─────────────
 export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
     const { id, status, ...updates } = body;
-    if (!id) return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id))) {
+      return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
+    }
+
+    const ALLOWED_FIELDS = [
+      'title', 'department', 'location', 'type', 'experience',
+      'salary', 'description', 'responsibilities', 'requirements',
+      'niceToHave', 'benefits', 'applyEmail',
+    ] as const;
 
     const set: Record<string, unknown> = { updatedAt: new Date(), updatedAtIST: istNow() };
-    if (status) set.status = status;
-    Object.keys(updates).forEach(k => { if (updates[k] !== undefined) set[k] = updates[k]; });
+    if (status === 'open' || status === 'closed') set.status = status;
+    for (const k of ALLOWED_FIELDS) {
+      if (updates[k] !== undefined) set[k] = typeof updates[k] === 'string' ? updates[k].trim() : updates[k];
+    }
 
     const db = await getDatabase();
-    await db.collection('careers').updateOne({ _id: new ObjectId(id) }, { $set: set });
+    await db.collection('careers').updateOne({ _id: new ObjectId(String(id)) }, { $set: set });
     return NextResponse.json({ success: true, message: 'Job updated.' });
   } catch (err) {
     console.error('[PATCH /api/careers]', err);
@@ -90,9 +110,12 @@ export async function PATCH(req: NextRequest) {
 
 // ── DELETE /api/careers ───────────────────────────────────────
 export async function DELETE(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await req.json();
-    if (!id) return NextResponse.json({ success: false, message: 'id is required.' }, { status: 400 });
+    if (!id || !ObjectId.isValid(String(id))) return NextResponse.json({ success: false, message: 'Valid id is required.' }, { status: 400 });
 
     const db = await getDatabase();
     await db.collection('careers').deleteOne({ _id: new ObjectId(id) });

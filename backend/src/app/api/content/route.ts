@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 type ContentType = 'internship' | 'program' | 'project';
 
@@ -71,6 +72,9 @@ function calculateFinalPrice(pricing: PricingPayload) {
 
 // ── GET /api/content?type=internship ──────────────────────────
 export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const type = req.nextUrl.searchParams.get('type') as ContentType | null;
     if (!type || !collectionMap[type]) {
@@ -87,6 +91,9 @@ export async function GET(req: NextRequest) {
 
 // ── POST /api/content ─────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const data: ContentPayload = await req.json();
     const validationError = validatePayload(data);

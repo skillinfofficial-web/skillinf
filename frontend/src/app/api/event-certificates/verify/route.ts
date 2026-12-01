@@ -5,12 +5,12 @@ import { ObjectId } from 'mongodb';
 export async function POST(req: NextRequest) {
   try {
     const { certId, email } = await req.json();
-    if (!certId || !email) {
-      return NextResponse.json({ success: false, message: 'Missing certId or email.' }, { status: 400 });
+    if (!certId || !email || !ObjectId.isValid(String(certId))) {
+      return NextResponse.json({ success: false, message: 'Invalid certId or email.' }, { status: 400 });
     }
 
     const db = await getDatabase();
-    const doc = await db.collection('event_certificates').findOne({ _id: new ObjectId(certId) });
+    const doc = await db.collection('event_certificates').findOne({ _id: new ObjectId(String(certId)) });
     if (!doc) {
       return NextResponse.json({ success: false, message: 'Event not found.' }, { status: 404 });
     }
@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
       message: 'This email is not registered for this event.',
     });
   } catch (e) {
-    return NextResponse.json({ success: false, message: String(e) }, { status: 500 });
+    console.error('[POST /api/event-certificates/verify]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
   }
 }
 

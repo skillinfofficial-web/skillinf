@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { sendMail } from '@/lib/mailer';
 import { toISTMidnight, addCalendarDays, fmtISTLong } from '@/lib/ist';
+import { requireAdminKey } from '@/lib/security';
 import {
   buildReminderEmail,
   buildDueTodayEmail,
@@ -21,6 +22,9 @@ import {
  * REMOVE or PROTECT this route once verification is complete.
  */
 export async function GET(req: NextRequest) {
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
+
   const apiKeySet = !!process.env.RESEND_API_KEY;
   const cronSecretSet = !!process.env.CRON_SECRET;
 

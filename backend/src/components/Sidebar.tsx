@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import NotificationBell from './NotificationBell';
@@ -38,42 +38,42 @@ const navSections = [
   {
     title: 'MAIN',
     items: [
-      { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
-      { name: 'Add Content', path: '/admin/add', icon: PlusCircle },
+      { key: 'dashboard', name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
+      { key: 'add-content', name: 'Add Content', path: '/admin/add', icon: PlusCircle },
     ],
   },
   {
     title: 'CONTENT',
     items: [
-      { name: 'Internships',          path: '/admin/internships',          icon: BookOpen },
-      { name: 'Programs',             path: '/admin/programs',             icon: Layers },
-      { name: 'Projects',             path: '/admin/projects',             icon: FolderKanban },
-      { name: 'Company Internships',  path: '/admin/company-internships',  icon: Building2 },
-      { name: 'Domains',              path: '/admin/domains',              icon: Tag },
-      { name: 'Batches',             path: '/admin/batches',              icon: CalendarDays },
-      { name: 'Platforms',            path: '/admin/platforms',            icon: Monitor },
-      { name: 'Announcement Bar',     path: '/admin/announcement',         icon: Megaphone },
-      { name: 'Careers',              path: '/admin/careers',              icon: Briefcase },
-      { name: 'Event Certificates',   path: '/admin/event-certificates',   icon: Award },
-      { name: 'Offer Codes',          path: '/admin/offer-codes',          icon: Ticket },
+      { key: 'internships',         name: 'Internships',          path: '/admin/internships',          icon: BookOpen },
+      { key: 'programs',            name: 'Programs',             path: '/admin/programs',             icon: Layers },
+      { key: 'projects',            name: 'Projects',             path: '/admin/projects',             icon: FolderKanban },
+      { key: 'company-internships', name: 'Company Internships',  path: '/admin/company-internships',  icon: Building2 },
+      { key: 'domains',             name: 'Domains',              path: '/admin/domains',              icon: Tag },
+      { key: 'batches',             name: 'Batches',              path: '/admin/batches',              icon: CalendarDays },
+      { key: 'platforms',           name: 'Platforms',            path: '/admin/platforms',            icon: Monitor },
+      { key: 'announcement',        name: 'Announcement Bar',     path: '/admin/announcement',         icon: Megaphone },
+      { key: 'careers',             name: 'Careers',              path: '/admin/careers',              icon: Briefcase },
+      { key: 'event-certificates',  name: 'Event Certificates',   path: '/admin/event-certificates',   icon: Award },
+      { key: 'offer-codes',         name: 'Offer Codes',          path: '/admin/offer-codes',          icon: Ticket },
     ],
   },
   {
     title: 'MANAGEMENT',
     items: [
-      { name: 'Applications',          path: '/admin/applications',          icon: FileText },
-      { name: 'E-Certificate',         path: '/admin/e-certificate',         icon: GraduationCap },
-      { name: 'Verification',          path: '/admin/linkedin-verify',       icon: Link2 },
-      { name: 'Physical Certificates', path: '/admin/physical-certificates', icon: Package },
-      { name: 'Payments',              path: '/admin/payments',              icon: CreditCard },
-      { name: 'Referrals',             path: '/admin/referrals',             icon: Gift },
-      { name: 'Email Status',          path: '/admin/email-status',          icon: Mail },
+      { key: 'applications',    name: 'Applications',          path: '/admin/applications',          icon: FileText },
+      { key: 'e-certificate',   name: 'E-Certificate',         path: '/admin/e-certificate',         icon: GraduationCap },
+      { key: 'linkedin-verify', name: 'Verification',          path: '/admin/linkedin-verify',       icon: Link2 },
+      { key: 'physical-certs',  name: 'Physical Certificates', path: '/admin/physical-certificates', icon: Package },
+      { key: 'payments',        name: 'Payments',              path: '/admin/payments',              icon: CreditCard },
+      { key: 'referrals',       name: 'Referrals',             path: '/admin/referrals',             icon: Gift },
+      { key: 'email-status',    name: 'Email Status',          path: '/admin/email-status',          icon: Mail },
     ],
   },
   {
     title: 'SYSTEM',
     items: [
-      { name: 'Settings', path: '/admin/settings', icon: Settings },
+      { key: 'settings', name: 'Settings', path: '/admin/settings', icon: Settings },
     ],
   },
 ];
@@ -81,6 +81,28 @@ const navSections = [
 export default function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [role, setRole] = useState<'master' | 'sub'>('master');
+  const [allowedKeys, setAllowedKeys] = useState<Set<string> | null>(null);
+
+  useEffect(() => {
+    fetch('/api/admin/auth')
+      .then(r => r.json())
+      .then(d => {
+        if (d?.success && d.role === 'sub' && Array.isArray(d.permissions)) {
+          setRole('sub');
+          const keys = new Set<string>(
+            d.permissions
+              .filter((p: { key: string; view?: boolean; edit?: boolean }) => p.view || p.edit)
+              .map((p: { key: string }) => p.key)
+          );
+          setAllowedKeys(keys);
+        } else {
+          setRole('master');
+          setAllowedKeys(null);
+        }
+      })
+      .catch(() => { /* keep default until verified by server */ });
+  }, []);
 
   const isActive = (path: string) => {
     if (path === '/admin') return pathname === '/admin';
@@ -137,30 +159,36 @@ export default function Sidebar() {
 
         {/* Navigation */}
         <nav className={styles.nav}>
-          {navSections.map((section) => (
-            <div key={section.title} className={styles.section}>
-              <span className={styles.sectionTitle}>{section.title}</span>
-              <ul className={styles.navList}>
-                {section.items.map((item) => {
-                  const active = isActive(item.path);
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.path}>
-                      <Link
-                        href={item.path}
-                        className={`${styles.navLink} ${active ? styles.navLinkActive : ''}`}
-                        onClick={() => setMobileOpen(false)}
-                      >
-                        {active && <span className={styles.activeBar} />}
-                        <span className={styles.navIcon}><Icon size={18} /></span>
-                        <span className={styles.navLabel}>{item.name}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {navSections.map((section) => {
+            const visibleItems = role === 'sub' && allowedKeys
+              ? section.items.filter(item => allowedKeys.has(item.key))
+              : section.items;
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={section.title} className={styles.section}>
+                <span className={styles.sectionTitle}>{section.title}</span>
+                <ul className={styles.navList}>
+                  {visibleItems.map((item) => {
+                    const active = isActive(item.path);
+                    const Icon = item.icon;
+                    return (
+                      <li key={item.path}>
+                        <Link
+                          href={item.path}
+                          className={`${styles.navLink} ${active ? styles.navLinkActive : ''}`}
+                          onClick={() => setMobileOpen(false)}
+                        >
+                          {active && <span className={styles.activeBar} />}
+                          <span className={styles.navIcon}><Icon size={18} /></span>
+                          <span className={styles.navLabel}>{item.name}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
 
         {/* Footer */}
@@ -172,8 +200,11 @@ export default function Sidebar() {
           </Link>
           <button
             className={styles.footerLink}
-            onClick={() => {
-              document.cookie = 'admin_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+            onClick={async () => {
+              try { await fetch('/api/admin/auth', { method: 'DELETE' }); } catch { /* ignore */ }
+              sessionStorage.removeItem('admin_permissions');
+              sessionStorage.removeItem('admin_label');
+              sessionStorage.removeItem('admin_email');
               window.location.href = '/admin/login';
             }}
           >

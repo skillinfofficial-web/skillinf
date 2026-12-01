@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '@/lib/mongodb';
+import { requireAdmin } from '@/lib/adminAuth';
 
 type ContentType = 'internship' | 'program' | 'project';
 
@@ -24,6 +25,9 @@ function calculateFinalPrice(pricing: { type: string; originalPrice?: number; of
 
 // ── GET /api/content/[id]?type=internship ─────────────────────
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     const type = req.nextUrl.searchParams.get('type');
@@ -44,6 +48,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // ── PUT /api/content/[id]?type=internship ─────────────────────
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     const type = req.nextUrl.searchParams.get('type');
@@ -99,6 +106,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // ── DELETE /api/content/[id]?type=internship ──────────────────
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if ('error' in auth) return auth.error;
+
   try {
     const { id } = await params;
     const type = req.nextUrl.searchParams.get('type');

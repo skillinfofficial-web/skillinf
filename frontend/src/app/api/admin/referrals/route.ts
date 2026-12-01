@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
-
-// Simple admin password guard
-function isAdmin(req: Request) {
-  const auth = req.headers.get('x-admin-key');
-  return auth === (process.env.ADMIN_KEY ?? 'Skillinf-admin-2024');
-}
+import { requireAdminKey } from '@/lib/security';
 
 export async function GET(req: Request) {
-  if (!isAdmin(req))
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  const denied = requireAdminKey(req);
+  if (denied) return denied;
 
   try {
     const db = await getDatabase();
