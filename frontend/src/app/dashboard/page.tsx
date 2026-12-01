@@ -87,94 +87,113 @@ async function imgToBase64(url: string): Promise<string> {
 
 async function downloadOfferLetter(user: UserDoc) {
   const { jsPDF } = await import('jspdf');
-  const [logoB64, sealB64, msmeB64] = await Promise.all([
-    imgToBase64('/skillinf-logo.webp'),
-    imgToBase64('/skillinf-seal.webp'),
-    imgToBase64('/msme-logo.webp'),
-  ]);
+  const templateB64 = await imgToBase64('/offer-letter-template.webp');
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const ML = 20; const MR = W - 20;
+  const ML = 20;
+  const MR = W - 20;
+
+  // Full-bleed pre-designed offer letter background (header, watermark, seal, MSME, wave)
+  doc.addImage(templateB64, 'PNG', 0, 0, W, H, undefined, 'FAST');
 
   const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
   const startStr = new Date(user.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
   const endStr = new Date(user.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 
-  doc.saveGraphicsState();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (doc as any).setGState(new (doc as any).GState({ opacity: 0.05 }));
-  doc.addImage(logoB64, 'PNG', 22, 95, 160, 80, undefined, 'FAST');
-  doc.restoreGraphicsState();
-
-  doc.setFillColor(218, 245, 233); doc.rect(0, 0, W, 44, 'F');
-  doc.addImage(logoB64, 'PNG', ML, 10, 48, 24, undefined, 'FAST');
-  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 60, 60);
-  doc.text(`Date: ${todayStr}`, MR, 54, { align: 'right' });
+  // Content area starts safely below "Offer Letter" heading (~54.5mm) and ends above bottom seal (~236mm)
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Date: ${todayStr}`, MR, 64, { align: 'right' });
 
   let y = 66;
-  doc.setFontSize(10.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 60, 60);
-  doc.text('TO,', ML, y); y += 7;
-  doc.setFontSize(15); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42);
-  doc.text(user.name, ML, y); y += 7;
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(120, 120, 120);
-  doc.text(`Intern ID: ${user._id}`, ML, y); y += 14;
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text('TO,', ML, y);
+  y += 6.5;
 
-  doc.setFillColor(0, 184, 148); doc.rect(ML, y - 5, 2, 11, 'F');
-  doc.setFillColor(240, 253, 248); doc.rect(ML + 2.5, y - 6, MR - ML - 2.5, 13, 'F');
-  doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 122, 99);
-  const subjectLines = doc.splitTextToSize(`Subject: Offer Letter for Internship in ${user.domain}`, MR - ML - 10);
-  doc.text(subjectLines, ML + 6, y + 1); y += subjectLines.length * 7 + 11;
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text(user.name, ML, y);
+  y += 6;
 
-  doc.setFontSize(11); doc.setFont('helvetica', 'normal'); doc.setTextColor(30, 30, 30);
-  doc.text(`Dear ${user.name},`, ML, y); y += 10;
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Intern ID: ${user._id}`, ML, y);
+  y += 12;
 
+  // Subject banner
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  const subjectLines = doc.splitTextToSize(`Subject: Offer Letter for Internship in ${user.domain}`, MR - ML - 12);
+  const bannerH = Math.max(11, subjectLines.length * 6 + 5);
+  doc.setFillColor(22, 128, 60);
+  doc.rect(ML, y - 5, 2, bannerH, 'F');
+  doc.setFillColor(240, 253, 244);
+  doc.rect(ML + 2.5, y - 5, MR - ML - 2.5, bannerH, 'F');
+  doc.setTextColor(21, 101, 52);
+  doc.text(subjectLines, ML + 6, y + 1);
+  y += bannerH + 7;
+
+  // Salutation
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Dear ${user.name},`, ML, y);
+  y += 8;
+
+  // Intro paragraph
   const intro = 'We are delighted to inform you that you have been selected for an internship opportunity with Skillinf. This internship is designed to provide you with practical industry exposure through real-world projects, guided learning, and professional mentorship.';
   const introLines = doc.splitTextToSize(intro, MR - ML);
-  doc.setFontSize(10.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(40, 40, 40);
-  doc.text(introLines, ML, y, { align: 'justify', maxWidth: MR - ML }); y += introLines.length * 6.2 + 8;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(40, 48, 60);
+  doc.text(introLines, ML, y, { align: 'justify', maxWidth: MR - ML });
+  y += introLines.length * 5.6 + 7;
 
+  // Internship summary table
   const tableRows: [string, string][] = [
     ['Internship Role', `Intern - ${user.domain}`],
     ['Commencement Date', startStr],
     ['Completion Date', endStr],
     ['Work Mode', 'Remote / Project-Based'],
   ];
-  const valX = ML + 62; const rowH = 10;
+  const valX = ML + 60;
+  const rowH = 9;
   tableRows.forEach(([label, value], i) => {
     const ry = y + i * rowH;
-    if (i % 2 === 0) { doc.setFillColor(246, 252, 249); doc.rect(ML, ry - 5.5, MR - ML, rowH, 'F'); }
-    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(0, 140, 100);
+    if (i % 2 === 0) {
+      doc.setFillColor(243, 251, 246);
+      doc.rect(ML, ry - 5.5, MR - ML, rowH, 'F');
+    }
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(21, 128, 61);
     doc.text(label, ML + 4, ry);
-    doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(value, valX, ry);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(value, valX, ry);
   });
-  y += tableRows.length * rowH + 12;
+  y += tableRows.length * rowH + 9;
 
-  doc.setFontSize(11); doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 23, 42);
-  doc.text('Welcome to Skillinf, and congratulations!', ML, y); y += 7;
+  // Closing
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(21, 101, 52);
+  doc.text('Welcome to Skillinf, and congratulations!', ML, y);
+  y += 6.5;
 
   const body = 'Your progress and participation will be monitored throughout the internship. Successful completion will be based on your engagement, project performance, and fulfillment of the assigned internship requirements. We are excited to have you begin this learning journey with Skillinf and wish you every success in your professional development.';
   const bodyLines = doc.splitTextToSize(body, MR - ML);
-  doc.setFontSize(10.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(40, 40, 40);
-  doc.text(bodyLines, ML, y, { align: 'justify', maxWidth: MR - ML }); y += bodyLines.length * 6.2 + 10;
-
-  const sealY = Math.min(y, H - 60);
-  doc.saveGraphicsState();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (doc as any).setGState(new (doc as any).GState({ opacity: 0.80 }));
-  doc.addImage(sealB64, 'PNG', ML, sealY, 38, 38, undefined, 'FAST');
-  doc.restoreGraphicsState();
-
-  const msmeW = 22; const msmeH = 17.4;
-  doc.addImage(msmeB64, 'PNG', MR - msmeW, sealY + (38 - msmeH) / 2, msmeW, msmeH, undefined, 'FAST');
-
-  const footerY = H - 14;
-  doc.setDrawColor(210, 210, 210); doc.setLineWidth(0.25); doc.line(ML, footerY - 6, MR, footerY - 6);
-  doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(150, 150, 150);
-  doc.text('This is an electronically generated document. No physical signature is required.', W / 2, footerY - 1, { align: 'center' });
-  doc.text('For verification, contact Skillinf Verification Cell.', W / 2, footerY + 3.5, { align: 'center' });
-  doc.text('www.skillinf.in', W / 2, footerY + 8, { align: 'center' });
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(40, 48, 60);
+  doc.text(bodyLines, ML, y, { align: 'justify', maxWidth: MR - ML });
 
   const safeName = user.name.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
   doc.save(`${safeName}_Skillinf_internship.pdf`);
