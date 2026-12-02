@@ -863,7 +863,9 @@ export default function DashboardPage() {  const router = useRouter();
             <div className={styles.heroActions}>
               {/* Download Offer Letter */}
               <button className={styles.heroActionBtn} onClick={() => downloadOfferLetter(user)}>
-                <span className={styles.haBtnIcon}></span>
+                <span className={styles.haBtnIcon}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </span>
                 <span className={styles.haBtnLabel}>
                   <span className={styles.haBtnTop}>Download</span>
                   <span className={styles.haBtnSub}>Offer Letter</span>
@@ -884,7 +886,9 @@ export default function DashboardPage() {  const router = useRouter();
                     }
                   }}
                 >
-                  <span className={styles.haBtnIcon}></span>
+                  <span className={styles.haBtnIcon}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+                  </span>
                   <span className={styles.haBtnLabel}>
                     <span className={styles.haBtnTop}>{physicalCertPaid ? 'Requested' : 'Get Physical'}</span>
                     <span className={styles.haBtnSub}>{physicalCertPaid ? 'Certificate Done' : 'Certificate'}</span>
@@ -906,7 +910,7 @@ export default function DashboardPage() {  const router = useRouter();
           <div className={styles.referralCard}>
             <div className={styles.referralCardLeft}>
               <div className={styles.referralCardIconBox}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{color:'#6366f1'}}><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{color:'#007a63'}}><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
               </div>
               <div>
                 <p className={styles.referralCardTitle}>Your Referral Code</p>
@@ -928,7 +932,9 @@ export default function DashboardPage() {  const router = useRouter();
         {/* == PHYSICAL CERT SUCCESS BANNER ============================== */}
         {physicalSuccess && (
           <div className={styles.physSuccessBanner}>
-            <span className={styles.physSuccessIcon}></span>
+            <span className={styles.physSuccessIcon}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
             <div>
               <p className={styles.physSuccessTitle}>Physical Certificate Requested!</p>
               <p className={styles.physSuccessSub}>Your certificate will be delivered to your registered address within <strong>2-3 working days</strong>.</p>
@@ -940,7 +946,9 @@ export default function DashboardPage() {  const router = useRouter();
         {/* Already paid - show persistent status */}
         {physicalCertPaid && !physicalSuccess && (
           <div className={styles.physSuccessBanner}>
-            <span className={styles.physSuccessIcon}></span>
+            <span className={styles.physSuccessIcon}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
             <div>
               <p className={styles.physSuccessTitle}>Physical Certificate On Its Way!</p>
               <p className={styles.physSuccessSub}>Your certificate is being processed and will be delivered to your registered address within <strong>2-3 working days</strong>.</p>
@@ -1090,7 +1098,9 @@ export default function DashboardPage() {  const router = useRouter();
                       className={`${styles.ytBtn} ${!available ? styles.ytDisabled : ''}`}
                       onClick={e => !available && e.preventDefault()}
                     >
-                      <span className={styles.ytPlay}></span> Watch Task Tutorial
+                      <span className={styles.ytPlay}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                      </span> Watch Task Tutorial
                     </a>
 
                     <p className={styles.scDesc}>{week.whatYouLearn}</p>
@@ -1200,7 +1210,9 @@ export default function DashboardPage() {  const router = useRouter();
 
         <div className={styles.certBanner}>
           <div className={styles.certBannerLeft}>
-            <span className={styles.certBannerIcon}></span>
+            <span className={styles.certBannerIcon}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+            </span>
             <div>
               <p className={styles.certBannerTitle}>Get Your E-Certificate</p>
               <p className={styles.certBannerSub}>
@@ -1245,7 +1257,9 @@ export default function DashboardPage() {  const router = useRouter();
           <div className={styles.payOverlay} onClick={() => { if (!payLoad) setShowPayModal(false); }}>
             <div className={styles.payCard} onClick={e => e.stopPropagation()}>
               <button className={styles.payClose} onClick={() => { if (!payLoad) { setShowPayModal(false); setPayMsg(''); setOfferCode(''); setOfferMsg(''); setAppliedDiscount(0); setAppliedOfferCode(''); } }}>x</button>
-              <div className={styles.payIcon}></div>
+              <div className={styles.payIcon}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+              </div>
               <h2 className={styles.payTitle}>Unlock Your Certificate</h2>
               <p className={styles.paySub}>One-time payment for your <strong>{user.domain}</strong> internship certificate</p>
 
@@ -1328,7 +1342,9 @@ export default function DashboardPage() {  const router = useRouter();
           <div className={styles.payOverlay} onClick={() => { if (!physicalPayLoad) setShowPhysicalModal(false); }}>
             <div className={styles.physCard} onClick={e => e.stopPropagation()}>
               <button className={styles.payClose} onClick={() => { if (!physicalPayLoad) { setShowPhysicalModal(false); setPhysicalPayMsg(''); } }}>x</button>
-              <div className={styles.payIcon}></div>
+              <div className={styles.payIcon}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+              </div>
               <h2 className={styles.payTitle}>Get Physical Certificate</h2>
               <p className={styles.paySub}>We&apos;ll courier your certificate directly to your address within <strong>2-3 working days</strong>.</p>
               <div className={styles.payPriceBox}>
@@ -1468,7 +1484,9 @@ export default function DashboardPage() {  const router = useRouter();
       {showEndDatePopup && (
         <div className={styles.edOverlay} onClick={() => setShowEndDatePopup(false)}>
           <div className={styles.edCard} onClick={e => e.stopPropagation()}>
-            <span className={styles.edIcon}></span>
+            <span className={styles.edIcon}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
             <p className={styles.edTitle}>Internship Not Yet Completed</p>
             <p className={styles.edBody}>
               Your certificate will be available for download once your internship end date is reached.
