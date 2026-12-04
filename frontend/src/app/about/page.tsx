@@ -324,8 +324,9 @@ export default function AboutPage() {
               <span className={styles.label}>What We Build</span>
               <h2 className={styles.sectionTitle}>Our Digital Services</h2>
               <p className={styles.sectionSub}>
-                Beyond education, Skillinf also builds digital products that bring your business ideas to life —
-                from websites and automation to stunning design and 3D visualisations.
+                Beyond internships, Skillinf delivers five core digital &amp; technical services — from websites,
+                AI automation, UI/UX design, and 3D visualisations to college projects (IoT &amp; software) and
+                IEEE-formatted academic reports.
               </p>
             </div>
 

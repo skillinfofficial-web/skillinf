@@ -27,6 +27,7 @@ const services = [
     title: "College Projects & Reports",
     desc: "IoT, hardware, software & AI college projects with PPT, PDF, DOCX & IEEE-formatted reports.",
     href: "/services/academic-projects",
+    cta: "Explore Domains & Formats →",
   },
 ];
 
@@ -38,7 +39,7 @@ export default function ServicesHomeClient() {
           All Our <span className="services-gradient-text">Services</span>
         </h1>
         <p className="services-subtitle svc-fade-up svc-delay-1">
-          Premium digital services by Skillinf to take your business to the next level — all in one place.
+          Five specialized digital &amp; academic services by Skillinf — built for businesses and college students.
         </p>
       </div>
       <div className="services-overview-grid">
@@ -51,7 +52,7 @@ export default function ServicesHomeClient() {
             <Link href={service.href} className="services-overview-card">
               <h2 className="services-overview-card-title">{service.title}</h2>
               <p className="services-overview-card-desc">{service.desc}</p>
-              <span className="services-overview-arrow">View Pricing &amp; Details →</span>
+              <span className="services-overview-arrow">{service.cta ?? "View Pricing & Details →"}</span>
             </Link>
           </div>
         ))}
@@ -60,16 +61,16 @@ export default function ServicesHomeClient() {
       {/* SEO: services overview text */}
       <div style={{ padding: '32px 24px 0', maxWidth: '800px', margin: '0 auto' }}>
         <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '12px', color: 'var(--main-text)' }}>
-          Digital Services by Skillinf
+          Digital &amp; Academic Services by Skillinf
         </h2>
         <p style={{ color: 'var(--secondary-text)', lineHeight: 1.75, marginBottom: '12px' }}>
-          Skillinf is a full-service digital agency offering website development, AI automation, UI/UX design, and 3D design services to startups, SMEs, and enterprises across India and globally. Our team of experienced designers, developers, and AI specialists deliver premium digital solutions tailored to your business goals.
+          Skillinf offers five core services across India and globally: website development, AI automation, UI/UX design, 3D design &amp; rendering, and college project development with academic reports &amp; IEEE journal preparation. Our team of developers, designers, embedded engineers, and AI specialists delivers tailored solutions for both businesses and college students.
         </p>
         <p style={{ color: 'var(--secondary-text)', lineHeight: 1.75, marginBottom: '12px' }}>
-          Whether you need a high-converting landing page, a scalable SaaS platform, an AI-powered automation workflow, or pixel-perfect brand design, Skillinf has the expertise to bring your vision to life. We work with clients across diverse industries including e-commerce, education, healthcare, real estate, and technology.
+          For startups, SMEs, and enterprises, we build high-converting landing pages, scalable SaaS platforms, AI-powered automation workflows, Figma design systems, and photorealistic 3D architectural or product renders. For college students, we build working mini and final-year projects across Software, Hardware, IoT, and AI/ML domains.
         </p>
         <p style={{ color: 'var(--secondary-text)', lineHeight: 1.75 }}>
-          Every project we take on is built with performance, scalability, and user experience at its core. Our transparent pricing, fast turnaround, and dedicated project support make Skillinf the preferred digital partner for businesses looking to grow online. Explore our individual service pages to view detailed pricing packages and deliverables.
+          Every academic project can be paired with complete university documentation in PPT, PDF, and DOCX formats, presentation material for viva evaluations, and double-column IEEE-formatted research papers. Explore any of our five service pages above to review deliverables and get started.
         </p>
       </div>
     </div>

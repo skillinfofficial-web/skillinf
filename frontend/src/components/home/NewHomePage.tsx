@@ -10,26 +10,37 @@ const SERVICES = [
   {
     num: '01', img: '/svc-web.webp', rev: false,
     name: 'Website Development',
+    href: '/services/website',
     desc: 'We design and develop high-performance websites and web applications that look great, load fast, and convert visitors into customers. From marketing sites to complex SaaS platforms — built production-ready.',
     features: ['Custom React & Next.js Websites', 'Landing Pages & Marketing Sites', 'SaaS Platforms & Web Apps', 'E-Commerce & Storefronts'],
   },
   {
     num: '02', img: '/svc-ai.webp', rev: true,
     name: 'AI Automation',
+    href: '/services/ai-automation',
     desc: 'Reduce manual work and accelerate operations with custom AI agents and automation pipelines. We build intelligent workflows that handle repetitive tasks so your team can focus on what matters.',
     features: ['Custom AI Agents & Chatbots', 'Business Workflow Automation', 'CRM & Sales Automation', 'Lead Generation Systems'],
   },
   {
     num: '03', img: '/svc-uiux.webp', rev: false,
     name: 'UI/UX Design',
+    href: '/services/ui-ux-design',
     desc: 'Design is not just how it looks — it is how it works. We create intuitive, visually refined interfaces for websites, mobile apps, dashboards, and SaaS products that earn user trust.',
     features: ['End-to-End Figma Design', 'Design Systems & Component Libraries', 'Mobile App UI & Dashboards', 'User Research & Prototyping'],
   },
   {
     num: '04', img: '/svc-3d.webp', rev: true,
     name: '3D Design & Rendering',
+    href: '/services/3d-design',
     desc: 'Bring ideas to life with photorealistic 3D visuals. We produce architectural renders, product visualizations, construction walkthroughs, and animated brand assets that make a lasting impression.',
     features: ['Architectural 3D Rendering', 'Product Visualization', 'Construction Walkthroughs', 'Brand Animations & Videos'],
+  },
+  {
+    num: '05', img: '/svc-academic.webp', rev: false,
+    name: 'College Projects & Reports',
+    href: '/services/academic-projects',
+    desc: 'Complete mini and final-year college project building across Software, Hardware, IoT, and AI/ML — paired with university-ready PPT presentations, PDF & DOCX reports, and IEEE-formatted research journals.',
+    features: ['IoT, Hardware & Embedded Prototypes', 'Software, Full Stack & AI/ML Projects', 'PPT, PDF & DOCX University Reports', 'IEEE-Formatted Conference & Journal Papers'],
   },
 ];
 
@@ -72,13 +83,13 @@ const WHY = [
 ];
 
 const MARQUEE_ITEMS = [
-  'Website Development', 'AI Automation', 'UI/UX Design', '3D Rendering',
-  'React & Next.js', 'Figma Design Systems', 'AI Agents', 'Architectural 3D',
-  'SaaS Platforms', 'Workflow Automation', 'Product Rendering', 'E-Commerce',
+  'Website Development', 'AI Automation', 'UI/UX Design', '3D Rendering', 'College Projects & Reports',
+  'React & Next.js', 'Figma Design Systems', 'AI Agents', 'Architectural 3D', 'IoT & Hardware',
+  'IEEE Journal Prep', 'PPT, PDF & DOCX Reports', 'SaaS Platforms', 'Workflow Automation',
 ];
 
 const STATS = [
-  { target: 4,    suffix: '',  label: 'Core Digital Services'  },
+  { target: 5,    suffix: '',  label: 'Core Services'          },
   { target: 1040, suffix: '+', label: 'Active Interns'         },
   { target: 80,   suffix: '+', label: 'Certificates Issued'    },
   { target: 9,    suffix: '+', label: 'Internship Domains'     },
@@ -244,9 +255,9 @@ export default function NewHomePage() {
                 <div className={s.l3}>Business Results.</div>
               </h1>
               <p className={s.heroP}>
-                Skillinf delivers premium website development, AI automation, UI/UX design, and 3D rendering
-                for businesses — alongside a structured virtual internship program helping students build real
-                skills and start careers.
+                Skillinf delivers premium website development, AI automation, UI/UX design, 3D rendering,
+                and college project &amp; academic report solutions — alongside a structured virtual internship program
+                helping students build real skills and start careers.
               </p>
               <div className={s.heroBtns}>
                 <MagLink href="/services" className={s.btnSolid}>View Our Services <Arr /></MagLink>
@@ -304,12 +315,12 @@ export default function NewHomePage() {
                 <div className={s.sk}>What We Do</div>
                 <h2 className={s.sh}>One Agency.<br />Two Specialisations.</h2>
                 <p className={s.sp}>
-                  Skillinf operates across two focus areas. We build premium digital products for businesses —
-                  websites, AI tools, design systems, and 3D visuals — and we run a structured virtual internship
-                  program to develop the next generation of digital professionals.
+                  Skillinf operates across two focus areas. We deliver digital &amp; technical services — websites, AI
+                  automation, UI/UX design systems, 3D visuals, and college projects with IEEE-formatted reports — and we
+                  run a structured virtual internship program to develop the next generation of digital professionals.
                 </p>
                 <div className={s.introTags}>
-                  {['Website Development', 'AI Automation', 'UI/UX Design', '3D Rendering', 'Virtual Internships'].map(t => (
+                  {['Website Development', 'AI Automation', 'UI/UX Design', '3D Rendering', 'College Projects & Reports', 'Virtual Internships'].map(t => (
                     <span key={t} className={s.introTag}>{t}</span>
                   ))}
                 </div>
@@ -332,11 +343,11 @@ export default function NewHomePage() {
             <div className={s.svcHeader}>
               <div>
                 <div className={s.sk}>Our Services</div>
-                <h2 className={s.sh}>Four Services.<br />Zero Compromise.</h2>
+                <h2 className={s.sh}>Five Services.<br />Zero Compromise.</h2>
               </div>
               <p className={s.svcHeaderR}>
                 Every service is built around one principle — deliver results that genuinely move the needle
-                for your business. No templates, no shortcuts.
+                for your business or academic journey. No templates, no shortcuts.
               </p>
             </div>
           </SR>
@@ -356,8 +367,8 @@ export default function NewHomePage() {
                       <div key={f} className={s.svcFeat}><CheckIcon />{f}</div>
                     ))}
                   </div>
-                  <Link href="/services" className={s.svcCta}>
-                    Start a Project <Arr />
+                  <Link href={svc.href} className={s.svcCta}>
+                    Explore Service <Arr />
                   </Link>
                 </div>
               </article>

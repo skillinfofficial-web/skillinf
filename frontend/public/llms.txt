@@ -35,6 +35,14 @@ Cloud Computing.
 - Support: https://www.skillinf.in/support
 - Privacy Policy: https://www.skillinf.in/privacy-policy
 - Terms & Conditions: https://www.skillinf.in/terms
+- Services: https://www.skillinf.in/services
+
+## Services Offered
+- Website Development (https://www.skillinf.in/services/website): Custom websites, landing pages, SaaS platforms, and e-commerce storefronts.
+- AI Automation (https://www.skillinf.in/services/ai-automation): Custom AI agents, chatbots, and business workflow automation.
+- UI/UX Design (https://www.skillinf.in/services/ui-ux-design): End-to-end Figma UI/UX, design systems, and product prototyping.
+- 3D Design & Rendering (https://www.skillinf.in/services/3d-design): Architectural renders, product visualization, and 3D animations.
+- College Projects & Academic Reports (https://www.skillinf.in/services/academic-projects): Software, Hardware, IoT & AI/ML mini and final-year college projects paired with PPT presentations, DOCX/PDF reports, and IEEE-formatted research journals.
 
 ## Domains Offered
 AI & Machine Learning, Full-Stack Web Development, Data Science & Analytics,
