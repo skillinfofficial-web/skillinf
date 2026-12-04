@@ -281,9 +281,29 @@
 }
 .textInput:focus { border-color: var(--primary, #6B9080); box-shadow: 0 0 0 3px rgba(107,144,128,0.16); }
 
+.collegeSearchBox {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; margin-top: 10px;
+  background: var(--card, #FFFFFF); border: 1.5px solid var(--border, #E2E9E5);
+  border-radius: 10px; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.collegeSearchBox:focus-within {
+  border-color: var(--primary, #6B9080); box-shadow: 0 0 0 3px rgba(107,144,128,0.16);
+}
+.collegeSearchIcon { color: var(--secondary-text, #66736D); flex-shrink: 0; }
+.collegeSearchInput {
+  flex: 1; border: none; outline: none; background: transparent;
+  padding: 9px 0; font-size: 0.85rem; color: var(--main-text, #24312C); font-weight: 500;
+}
+.collegeSearchClear {
+  background: none; border: none; color: var(--secondary-text, #66736D);
+  cursor: pointer; padding: 4px; display: inline-flex; border-radius: 6px;
+}
+.collegeSearchClear:hover { background: var(--primary-light, #DCE9E3); color: var(--main-text, #24312C); }
+
 .collegeSugHeader {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; margin-top: 10px; margin-bottom: 6px; flex-wrap: wrap;
+  gap: 8px; margin-top: 8px; margin-bottom: 6px; flex-wrap: wrap;
 }
 .collegeSugCount {
   font-size: 0.75rem; font-weight: 700; color: var(--primary-dark, #3F5F54);

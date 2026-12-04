@@ -14,6 +14,7 @@ import {
   X,
   Pencil,
   Trash2,
+  Search,
 } from 'lucide-react';
 import styles from './Payments.module.css';
 
@@ -79,6 +80,7 @@ export default function PaymentsPage() {
   const [ruleTargetType, setRuleTargetType] = useState<'college' | 'email'>('college');
   const [ruleLabel, setRuleLabel] = useState('');
   const [ruleCollegeName, setRuleCollegeName] = useState('');
+  const [collegeSearch, setCollegeSearch] = useState('');
   const [ruleEmailText, setRuleEmailText] = useState('');
   const [uploadedCsvInfo, setUploadedCsvInfo] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -123,12 +125,19 @@ export default function PaymentsPage() {
   const parsedRuleEmails = useMemo(() => parseEmailsFromText(ruleEmailText), [ruleEmailText]);
 
   const collegeSuggestions = useMemo(() => {
-    const q = ruleCollegeName.trim().replace(/\s+/g, ' ').toLowerCase();
+    const q = collegeSearch.trim().replace(/\s+/g, ' ').toLowerCase();
     if (!registeredColleges.length) return [];
-    return q
-      ? registeredColleges.filter((c) => c.toLowerCase().includes(q))
-      : registeredColleges;
-  }, [registeredColleges, ruleCollegeName]);
+    if (!q) return registeredColleges;
+
+    const startsWith: string[] = [];
+    const contains: string[] = [];
+    for (const c of registeredColleges) {
+      const lower = c.toLowerCase();
+      if (lower.startsWith(q)) startsWith.push(c);
+      else if (lower.includes(q)) contains.push(c);
+    }
+    return [...startsWith, ...contains];
+  }, [registeredColleges, collegeSearch]);
 
   /* Derived previews */
   const eCertFinal = calcFinalPrice(eCertPrice, eCertDiscount);
@@ -187,6 +196,7 @@ export default function PaymentsPage() {
     setRuleTargetType('college');
     setRuleLabel('');
     setRuleCollegeName('');
+    setCollegeSearch('');
     setRuleEmailText('');
     setUploadedCsvInfo('');
     setRuleECertPrice(eCertPrice !== '' ? eCertPrice : 149);
@@ -203,6 +213,7 @@ export default function PaymentsPage() {
     setRuleTargetType(rule.targetType);
     setRuleLabel(rule.label || '');
     setRuleCollegeName(rule.collegeName || '');
+    setCollegeSearch('');
     setRuleEmailText((rule.emails || []).join('\n'));
     setUploadedCsvInfo('');
     setRuleECertPrice(rule.eCertPrice);
@@ -632,15 +643,35 @@ export default function PaymentsPage() {
                     </datalist>
                     {registeredColleges.length > 0 && (
                       <>
+                        <div className={styles.collegeSearchBox}>
+                          <Search size={15} className={styles.collegeSearchIcon} />
+                          <input
+                            type="text"
+                            className={styles.collegeSearchInput}
+                            placeholder="Search all colleges in DB (case-insensitive, e.g. a, aditya, PSG)..."
+                            value={collegeSearch}
+                            onChange={(e) => setCollegeSearch(e.target.value)}
+                          />
+                          {collegeSearch && (
+                            <button
+                              type="button"
+                              className={styles.collegeSearchClear}
+                              onClick={() => setCollegeSearch('')}
+                              aria-label="Clear college search"
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
                         <div className={styles.collegeSugHeader}>
                           <span className={styles.collegeSugCount}>
                             Showing {collegeSuggestions.length} of {registeredColleges.length} college{registeredColleges.length === 1 ? '' : 's'} from DB
                           </span>
                           <span className={styles.collegeSugNote}>
-                            Deduplicated &amp; matched case-insensitively — click any college to select
+                            Matches lowercase, capitalized &amp; uppercase names — click to select
                           </span>
                         </div>
-                        {collegeSuggestions.length > 0 && (
+                        {collegeSuggestions.length > 0 ? (
                           <div className={styles.collegeSugRow}>
                             {collegeSuggestions.map((college) => {
                               const isSelected =
@@ -660,6 +691,10 @@ export default function PaymentsPage() {
                                 </button>
                               );
                             })}
+                          </div>
+                        ) : (
+                          <div className={styles.rulesEmpty} style={{ padding: '14px 16px' }}>
+                            No registered college in DB matches &ldquo;{collegeSearch}&rdquo;. You can still enter any college name above.
                           </div>
                         )}
                       </>
