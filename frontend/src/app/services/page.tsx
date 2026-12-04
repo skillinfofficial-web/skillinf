@@ -54,8 +54,8 @@ const servicesSchema = {
   name: "Skillinf Digital Services",
   url: `${BASE_URL}/services`,
   description:
-    "Premium digital services offered by Skillinf including Website Development, AI Automation, UI/UX Design, and 3D Design.",
-  numberOfItems: 4,
+    "Premium digital & academic services offered by Skillinf including Website Development, AI Automation, UI/UX Design, 3D Design, and College Projects & Reports.",
+  numberOfItems: 5,
   itemListElement: [
     {
       "@type": "ListItem",
@@ -88,6 +88,14 @@ const servicesSchema = {
       url: `${BASE_URL}/services/3d-design`,
       description:
         "Photorealistic 3D designs for architecture, products, and animated walkthroughs.",
+    },
+    {
+      "@type": "ListItem",
+      position: 5,
+      name: "College Projects & Academic Reports",
+      url: `${BASE_URL}/services/academic-projects`,
+      description:
+        "Software, Hardware, IoT & AI/ML college projects paired with PPT, PDF, DOCX reports and IEEE-formatted journals.",
     },
   ],
 };

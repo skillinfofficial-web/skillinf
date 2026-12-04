@@ -23,6 +23,11 @@ const services = [
     desc: "Photorealistic 3D for architecture, construction, products, animations and more.",
     href: "/services/3d-design",
   },
+  {
+    title: "College Projects & Reports",
+    desc: "IoT, hardware, software & AI college projects with PPT, PDF, DOCX & IEEE-formatted reports.",
+    href: "/services/academic-projects",
+  },
 ];
 
 export default function ServicesHomeClient() {

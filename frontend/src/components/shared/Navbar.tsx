@@ -8,10 +8,11 @@ import { Menu, X, ChevronDown } from 'lucide-react';
 import styles from './Navbar.module.css';
 
 const serviceLinks = [
-  { href: '/services/website',       label: 'Website Services' },
-  { href: '/services/ai-automation', label: 'AI Automation'   },
-  { href: '/services/ui-ux-design',  label: 'UI/UX Design'    },
-  { href: '/services/3d-design',     label: '3D Design'       },
+  { href: '/services/website',           label: 'Website Services' },
+  { href: '/services/ai-automation',     label: 'AI Automation'   },
+  { href: '/services/ui-ux-design',      label: 'UI/UX Design'    },
+  { href: '/services/3d-design',         label: '3D Design'       },
+  { href: '/services/academic-projects', label: 'College Projects & Reports' },
 ];
 
 const navLinks = [

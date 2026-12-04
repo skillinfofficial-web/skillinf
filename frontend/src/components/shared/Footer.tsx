@@ -63,8 +63,9 @@ export default function Footer() {
             <Link href="/services/website"       className={styles.link}>Website Services</Link>
             <Link href="/services/ai-automation" className={styles.link}>AI Automation</Link>
             <Link href="/services/ui-ux-design"  className={styles.link}>UI/UX Design</Link>
-            <Link href="/services/3d-design"     className={styles.link}>3D Design</Link>
-            <Link href="/sign-up"                className={styles.link}>Internships</Link>
+            <Link href="/services/3d-design"         className={styles.link}>3D Design</Link>
+            <Link href="/services/academic-projects" className={styles.link}>College Projects &amp; Reports</Link>
+            <Link href="/sign-up"                    className={styles.link}>Internships</Link>
           </div>
 
           {/* Resources column */}

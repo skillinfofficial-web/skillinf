@@ -118,6 +118,13 @@ const digitalServices = [
     href: "/services/3d-design",
     cta: "Explore 3D Design",
   },
+  {
+    icon: <GraduationCap size={24} className={styles.offerIcon} />,
+    title: "College Projects & Reports",
+    text: "Complete IoT, hardware, software & AI/ML college projects along with PPT, PDF, DOCX reports and IEEE-formatted journals.",
+    href: "/services/academic-projects",
+    cta: "Explore Projects & Reports",
+  },
 ];
 
 const differentiators = [
