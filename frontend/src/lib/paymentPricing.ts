@@ -79,7 +79,14 @@ export async function resolveUserPaymentConfig(
     const collegeRule = await db
       .collection('payment_custom_rules')
       .findOne(
-        { targetType: 'college', active: { $ne: false }, collegeNormalized: collegeNorm },
+        {
+          targetType: 'college',
+          active: { $ne: false },
+          $or: [
+            { collegeNormalizedList: collegeNorm },
+            { collegeNormalized: collegeNorm },
+          ],
+        },
         { sort: { updatedAt: -1, createdAt: -1 } },
       );
     if (collegeRule) {

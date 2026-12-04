@@ -48,20 +48,27 @@ export async function GET(req: NextRequest) {
       a.localeCompare(b, undefined, { sensitivity: 'base' }),
     );
 
-    const customRules = rulesDocs.map((r) => ({
-      _id: r._id.toString(),
-      targetType: r.targetType as 'college' | 'email',
-      label: (r.label as string) || '',
-      collegeName: (r.collegeName as string) || '',
-      emails: Array.isArray(r.emails) ? (r.emails as string[]) : [],
-      eCertPrice: Number(r.eCertPrice ?? DEFAULT_CONFIG.eCertPrice),
-      eCertDiscount: Number(r.eCertDiscount ?? 0),
-      physicalCertPrice: Number(r.physicalCertPrice ?? DEFAULT_CONFIG.physicalCertPrice),
-      physicalCertDiscount: Number(r.physicalCertDiscount ?? 0),
-      active: r.active !== false,
-      createdAt: r.createdAt ?? null,
-      updatedAt: r.updatedAt ?? null,
-    }));
+    const customRules = rulesDocs.map((r) => {
+      const legacySingle = typeof r.collegeName === 'string' && r.collegeName.trim() ? [r.collegeName.trim()] : [];
+      const collegeNames = Array.isArray(r.collegeNames) && r.collegeNames.length > 0
+        ? (r.collegeNames as string[])
+        : legacySingle;
+      return {
+        _id: r._id.toString(),
+        targetType: r.targetType as 'college' | 'email',
+        label: (r.label as string) || '',
+        collegeName: collegeNames[0] || '',
+        collegeNames,
+        emails: Array.isArray(r.emails) ? (r.emails as string[]) : [],
+        eCertPrice: Number(r.eCertPrice ?? DEFAULT_CONFIG.eCertPrice),
+        eCertDiscount: Number(r.eCertDiscount ?? 0),
+        physicalCertPrice: Number(r.physicalCertPrice ?? DEFAULT_CONFIG.physicalCertPrice),
+        physicalCertDiscount: Number(r.physicalCertDiscount ?? 0),
+        active: r.active !== false,
+        createdAt: r.createdAt ?? null,
+        updatedAt: r.updatedAt ?? null,
+      };
+    });
 
     return NextResponse.json({
       success: true,

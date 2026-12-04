@@ -281,6 +281,28 @@
 }
 .textInput:focus { border-color: var(--primary, #6B9080); box-shadow: 0 0 0 3px rgba(107,144,128,0.16); }
 
+.collegeManualRow {
+  display: flex; align-items: stretch; gap: 8px;
+}
+.addCollegeBtn {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  padding: 0 16px; border: none; border-radius: 10px;
+  background: var(--primary, #6B9080); color: #ffffff;
+  font-size: 0.85rem; font-weight: 700; cursor: pointer;
+  transition: background 0.15s;
+}
+.addCollegeBtn:hover:not(:disabled) { background: var(--primary-dark, #3F5F54); }
+.addCollegeBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.selectAllShownBtn {
+  background: #F0F6F3; color: var(--primary-dark, #3F5F54);
+  border: 1px solid var(--primary-light, #DCE9E3);
+  border-radius: 999px; padding: 3px 10px;
+  font-size: 0.74rem; font-weight: 700; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.selectAllShownBtn:hover { background: var(--primary, #6B9080); border-color: var(--primary, #6B9080); color: #ffffff; }
+
 .collegeSearchBox {
   display: flex; align-items: center; gap: 8px;
   padding: 0 12px; margin-top: 10px;

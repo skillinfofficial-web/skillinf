@@ -30,12 +30,17 @@ interface CustomRule {
   targetType: 'college' | 'email';
   label: string;
   collegeName: string;
+  collegeNames?: string[];
   emails: string[];
   eCertPrice: number;
   eCertDiscount: number;
   physicalCertPrice: number;
   physicalCertDiscount: number;
   active: boolean;
+}
+
+function normalizeCollegeKey(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -79,7 +84,8 @@ export default function PaymentsPage() {
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [ruleTargetType, setRuleTargetType] = useState<'college' | 'email'>('college');
   const [ruleLabel, setRuleLabel] = useState('');
-  const [ruleCollegeName, setRuleCollegeName] = useState('');
+  const [selectedColleges, setSelectedColleges] = useState<string[]>([]);
+  const [collegeManualInput, setCollegeManualInput] = useState('');
   const [collegeSearch, setCollegeSearch] = useState('');
   const [ruleEmailText, setRuleEmailText] = useState('');
   const [uploadedCsvInfo, setUploadedCsvInfo] = useState('');
@@ -195,7 +201,8 @@ export default function PaymentsPage() {
     setEditingRuleId(null);
     setRuleTargetType('college');
     setRuleLabel('');
-    setRuleCollegeName('');
+    setSelectedColleges([]);
+    setCollegeManualInput('');
     setCollegeSearch('');
     setRuleEmailText('');
     setUploadedCsvInfo('');
@@ -212,7 +219,14 @@ export default function PaymentsPage() {
     setEditingRuleId(rule._id);
     setRuleTargetType(rule.targetType);
     setRuleLabel(rule.label || '');
-    setRuleCollegeName(rule.collegeName || '');
+    const initialColleges =
+      Array.isArray(rule.collegeNames) && rule.collegeNames.length > 0
+        ? rule.collegeNames
+        : rule.collegeName
+          ? [rule.collegeName]
+          : [];
+    setSelectedColleges(initialColleges);
+    setCollegeManualInput('');
     setCollegeSearch('');
     setRuleEmailText((rule.emails || []).join('\n'));
     setUploadedCsvInfo('');
@@ -223,6 +237,42 @@ export default function PaymentsPage() {
     setRuleError('');
     setRuleSuccess('');
     setShowRuleForm(true);
+  };
+
+  const addCollegesToSelection = (items: string[]) => {
+    setSelectedColleges((prev) => {
+      const seen = new Map<string, string>();
+      for (const c of prev) seen.set(normalizeCollegeKey(c), c);
+      for (const raw of items) {
+        const cleaned = raw.trim().replace(/\s+/g, ' ');
+        const norm = normalizeCollegeKey(cleaned);
+        if (norm && !seen.has(norm)) seen.set(norm, cleaned);
+      }
+      return Array.from(seen.values());
+    });
+    setRuleError('');
+  };
+
+  const toggleCollegeSelection = (college: string) => {
+    const targetNorm = normalizeCollegeKey(college);
+    setSelectedColleges((prev) => {
+      const exists = prev.some((c) => normalizeCollegeKey(c) === targetNorm);
+      if (exists) {
+        return prev.filter((c) => normalizeCollegeKey(c) !== targetNorm);
+      }
+      return [...prev, college];
+    });
+    setRuleError('');
+  };
+
+  const handleAddManualColleges = () => {
+    const parts = collegeManualInput
+      .split(/[\n,;]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    addCollegesToSelection(parts);
+    setCollegeManualInput('');
   };
 
   const processCsvFile = async (file: File) => {
@@ -252,8 +302,8 @@ export default function PaymentsPage() {
     setRuleError('');
     setRuleSuccess('');
 
-    if (ruleTargetType === 'college' && !ruleCollegeName.trim()) {
-      setRuleError('Please enter a college name.');
+    if (ruleTargetType === 'college' && selectedColleges.length === 0) {
+      setRuleError('Please select or add at least one college name.');
       return;
     }
     if (ruleTargetType === 'email' && parsedRuleEmails.valid.length === 0) {
@@ -288,7 +338,8 @@ export default function PaymentsPage() {
         body: JSON.stringify({
           targetType: ruleTargetType,
           label: ruleLabel.trim(),
-          collegeName: ruleCollegeName.trim(),
+          collegeNames: selectedColleges,
+          collegeName: selectedColleges[0] ?? '',
           emails: parsedRuleEmails.valid,
           eCertPrice: Number(ruleECertPrice),
           eCertDiscount: ruleECertDiscount === '' ? 0 : Number(ruleECertDiscount),
@@ -320,8 +371,9 @@ export default function PaymentsPage() {
   };
 
   const handleDeleteRule = async (rule: CustomRule) => {
+    const ruleCollegesCount = (rule.collegeNames?.length || (rule.collegeName ? 1 : 0));
     const targetDesc = rule.targetType === 'college'
-      ? `college "${rule.collegeName}"`
+      ? (ruleCollegesCount > 1 ? `${ruleCollegesCount} colleges` : `college "${rule.collegeName}"`)
       : `${rule.emails.length} student email(s)`;
     if (!window.confirm(`Delete custom pricing rule for ${targetDesc}? Matching students will revert to Common Prices.`)) {
       return;
@@ -618,37 +670,93 @@ export default function PaymentsPage() {
                   </div>
                 </div>
 
-                {/* Step 2A: College Name Input */}
+                {/* Step 2A: Multi-College Selection & Custom Entry */}
                 {ruleTargetType === 'college' && (
-                  <div>
-                    <label className={styles.fieldLabel} htmlFor="custom-college-name">
-                      2. Enter College / University Name
-                    </label>
-                    <input
-                      id="custom-college-name"
-                      list="registered-colleges-list"
-                      className={styles.textInput}
-                      type="text"
-                      placeholder="e.g. PSG College of Technology"
-                      value={ruleCollegeName}
-                      onChange={(e) => {
-                        setRuleCollegeName(e.target.value);
-                        setRuleError('');
-                      }}
-                    />
-                    <datalist id="registered-colleges-list">
-                      {registeredColleges.map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div>
+                      <label className={styles.fieldLabel} htmlFor="custom-college-rule-label">
+                        Rule Name / Group Label (optional)
+                      </label>
+                      <input
+                        id="custom-college-rule-label"
+                        className={styles.textInput}
+                        type="text"
+                        placeholder="e.g. Arunachala Engineering Group / Partner Colleges"
+                        value={ruleLabel}
+                        onChange={(e) => setRuleLabel(e.target.value)}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={styles.fieldLabel} htmlFor="custom-college-name">
+                        2. Add Colleges (Click DB Colleges Below or Type Manually)
+                      </label>
+                      <div className={styles.collegeManualRow}>
+                        <input
+                          id="custom-college-name"
+                          className={styles.textInput}
+                          type="text"
+                          placeholder="Type college name (or multiple comma-separated) and press Enter..."
+                          value={collegeManualInput}
+                          onChange={(e) => setCollegeManualInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddManualColleges();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className={styles.addCollegeBtn}
+                          disabled={!collegeManualInput.trim()}
+                          onClick={handleAddManualColleges}
+                        >
+                          <Plus size={15} /> Add
+                        </button>
+                      </div>
+
+                      {selectedColleges.length > 0 && (
+                        <>
+                          <div className={styles.emailSummaryRow}>
+                            <span className={styles.emailCount}>
+                              {selectedColleges.length} college{selectedColleges.length === 1 ? '' : 's'} selected for this rule
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.clearEmailsBtn}
+                              onClick={() => setSelectedColleges([])}
+                            >
+                              Clear selected
+                            </button>
+                          </div>
+                          <div className={styles.emailChipsWrap}>
+                            {selectedColleges.map((col) => (
+                              <span key={col} className={styles.emailChip}>
+                                {col}
+                                <button
+                                  type="button"
+                                  className={styles.emailChipRemove}
+                                  onClick={() => toggleCollegeSelection(col)}
+                                  title={`Remove ${col}`}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
                     {registeredColleges.length > 0 && (
-                      <>
-                        <div className={styles.collegeSearchBox}>
+                      <div>
+                        <div className={styles.collegeSearchBox} style={{ marginTop: 0 }}>
                           <Search size={15} className={styles.collegeSearchIcon} />
                           <input
                             type="text"
                             className={styles.collegeSearchInput}
-                            placeholder="Search all colleges in DB (case-insensitive, e.g. a, aditya, PSG)..."
+                            placeholder="Search all colleges in DB (case-insensitive, e.g. a, aditya, aruna)..."
                             value={collegeSearch}
                             onChange={(e) => setCollegeSearch(e.target.value)}
                           />
@@ -667,25 +775,28 @@ export default function PaymentsPage() {
                           <span className={styles.collegeSugCount}>
                             Showing {collegeSuggestions.length} of {registeredColleges.length} college{registeredColleges.length === 1 ? '' : 's'} from DB
                           </span>
-                          <span className={styles.collegeSugNote}>
-                            Matches lowercase, capitalized &amp; uppercase names — click to select
-                          </span>
+                          {collegeSuggestions.length > 0 && (
+                            <button
+                              type="button"
+                              className={styles.selectAllShownBtn}
+                              onClick={() => addCollegesToSelection(collegeSuggestions)}
+                            >
+                              + Select all {collegeSuggestions.length} shown
+                            </button>
+                          )}
                         </div>
                         {collegeSuggestions.length > 0 ? (
                           <div className={styles.collegeSugRow}>
                             {collegeSuggestions.map((college) => {
-                              const isSelected =
-                                ruleCollegeName.trim().replace(/\s+/g, ' ').toLowerCase() ===
-                                college.trim().replace(/\s+/g, ' ').toLowerCase();
+                              const isSelected = selectedColleges.some(
+                                (c) => normalizeCollegeKey(c) === normalizeCollegeKey(college),
+                              );
                               return (
                                 <button
                                   key={college}
                                   type="button"
                                   className={`${styles.collegeSugChip} ${isSelected ? styles.collegeSugChipActive : ''}`}
-                                  onClick={() => {
-                                    setRuleCollegeName(college);
-                                    setRuleError('');
-                                  }}
+                                  onClick={() => toggleCollegeSelection(college)}
                                 >
                                   {isSelected ? '✓ ' : '+ '}{college}
                                 </button>
@@ -694,10 +805,10 @@ export default function PaymentsPage() {
                           </div>
                         ) : (
                           <div className={styles.rulesEmpty} style={{ padding: '14px 16px' }}>
-                            No registered college in DB matches &ldquo;{collegeSearch}&rdquo;. You can still enter any college name above.
+                            No registered college in DB matches &ldquo;{collegeSearch}&rdquo;. You can still add any college name manually above.
                           </div>
                         )}
-                      </>
+                      </div>
                     )}
                   </div>
                 )}
@@ -971,8 +1082,15 @@ export default function PaymentsPage() {
                   const pFinal = rule.physicalCertDiscount > 0
                     ? Math.max(1, Math.round(rule.physicalCertPrice * (1 - rule.physicalCertDiscount / 100)))
                     : rule.physicalCertPrice;
+                  const ruleColleges =
+                    Array.isArray(rule.collegeNames) && rule.collegeNames.length > 0
+                      ? rule.collegeNames
+                      : rule.collegeName
+                        ? [rule.collegeName]
+                        : [];
                   const isExpanded = !!expandedRuleEmails[rule._id];
                   const shownEmails = isExpanded ? rule.emails : rule.emails.slice(0, 5);
+                  const shownColleges = isExpanded ? ruleColleges : ruleColleges.slice(0, 5);
 
                   return (
                     <div key={rule._id} className={styles.ruleCard}>
@@ -981,7 +1099,7 @@ export default function PaymentsPage() {
                           <div className={styles.ruleBadges}>
                             {rule.targetType === 'college' ? (
                               <span className={styles.typeBadgeCollege}>
-                                <Building2 size={12} /> College Rule
+                                <Building2 size={12} /> College Rule ({ruleColleges.length} college{ruleColleges.length === 1 ? '' : 's'})
                               </span>
                             ) : (
                               <span className={styles.typeBadgeEmail}>
@@ -990,7 +1108,9 @@ export default function PaymentsPage() {
                             )}
                           </div>
                           <span className={styles.ruleTitleText}>
-                            {rule.targetType === 'college' ? rule.collegeName : (rule.label || `${rule.emails.length} Student Emails`)}
+                            {rule.targetType === 'college'
+                              ? (rule.label || ruleColleges.join(', '))
+                              : (rule.label || `${rule.emails.length} Student Emails`)}
                           </span>
                         </div>
 
@@ -1032,6 +1152,28 @@ export default function PaymentsPage() {
                           )}
                         </span>
                       </div>
+
+                      {rule.targetType === 'college' && ruleColleges.length > 0 && (
+                        <div>
+                          <div className={styles.emailChipsWrap} style={{ marginTop: 0 }}>
+                            {shownColleges.map((col) => (
+                              <span key={col} className={styles.emailChip}>{col}</span>
+                            ))}
+                          </div>
+                          {ruleColleges.length > 5 && (
+                            <button
+                              type="button"
+                              className={styles.emailToggleBtn}
+                              style={{ marginTop: 6 }}
+                              onClick={() =>
+                                setExpandedRuleEmails((prev) => ({ ...prev, [rule._id]: !isExpanded }))
+                              }
+                            >
+                              {isExpanded ? 'Show fewer colleges' : `Show all ${ruleColleges.length} colleges`}
+                            </button>
+                          )}
+                        </div>
+                      )}
 
                       {rule.targetType === 'email' && rule.emails.length > 0 && (
                         <div>

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { requireAdmin } from '@/lib/adminAuth';
 import {
-  normalizeCollegeName,
+  sanitizeCollegesList,
   sanitizeEmailsList,
   validatePricingPayload,
 } from '@/lib/paymentCustomRules';
@@ -29,28 +29,32 @@ export async function POST(req: NextRequest) {
     const customLabel = typeof body.label === 'string' ? body.label.trim().slice(0, 120) : '';
 
     if (targetType === 'college') {
-      const collegeName = typeof body.collegeName === 'string' ? body.collegeName.trim().replace(/\s+/g, ' ') : '';
-      const collegeNormalized = normalizeCollegeName(collegeName);
-      if (!collegeNormalized) {
-        return NextResponse.json({ success: false, message: 'Please enter a college name.' }, { status: 400 });
+      const { collegeNames, collegeNormalizedList } = sanitizeCollegesList(body.collegeNames, body.collegeName);
+      if (collegeNormalizedList.length === 0) {
+        return NextResponse.json({ success: false, message: 'Please select or enter at least one college name.' }, { status: 400 });
       }
 
       const duplicate = await db.collection('payment_custom_rules').findOne({
         targetType: 'college',
-        collegeNormalized,
+        $or: [
+          { collegeNormalizedList: { $in: collegeNormalizedList } },
+          { collegeNormalized: { $in: collegeNormalizedList } },
+        ],
       });
       if (duplicate) {
         return NextResponse.json(
-          { success: false, message: `A custom pricing rule already exists for "${duplicate.collegeName}". Please edit it instead.` },
+          { success: false, message: `One or more selected colleges already belong to rule "${duplicate.label || duplicate.collegeName}". Please edit that rule instead.` },
           { status: 409 },
         );
       }
 
       const doc = {
         targetType: 'college' as const,
-        label: customLabel || collegeName,
-        collegeName,
-        collegeNormalized,
+        label: customLabel || (collegeNames.length === 1 ? collegeNames[0] : `${collegeNames.length} Colleges`),
+        collegeName: collegeNames[0],
+        collegeNormalized: collegeNormalizedList[0],
+        collegeNames,
+        collegeNormalizedList,
         emails: [],
         ...pricing,
         active: body.active !== false,

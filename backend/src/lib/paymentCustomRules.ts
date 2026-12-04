@@ -4,6 +4,38 @@ export function normalizeCollegeName(raw: unknown): string {
   return String(raw ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+export function sanitizeCollegesList(
+  rawList: unknown,
+  fallbackSingle?: unknown,
+): { collegeNames: string[]; collegeNormalizedList: string[] } {
+  const candidates: string[] = [];
+  if (Array.isArray(rawList)) {
+    for (const item of rawList) {
+      if (typeof item === 'string') candidates.push(item);
+    }
+  } else if (typeof rawList === 'string') {
+    candidates.push(...rawList.split(/[\n,;]+/));
+  }
+  if (typeof fallbackSingle === 'string' && fallbackSingle.trim()) {
+    candidates.push(...fallbackSingle.split(/[\n;]+/));
+  }
+
+  const seen = new Map<string, string>();
+  for (const raw of candidates) {
+    const cleaned = raw.trim().replace(/\s+/g, ' ');
+    const norm = normalizeCollegeName(cleaned);
+    if (!norm) continue;
+    if (!seen.has(norm)) {
+      seen.set(norm, cleaned);
+    }
+  }
+
+  return {
+    collegeNames: Array.from(seen.values()),
+    collegeNormalizedList: Array.from(seen.keys()),
+  };
+}
+
 export function sanitizeEmailsList(rawInput: unknown): { emails: string[]; invalidCount: number } {
   const tokens: string[] = [];
   if (Array.isArray(rawInput)) {
