@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/auth';
 import { generateRandomCode } from '@/lib/security';
+import { resolveUserPaymentConfig } from '@/lib/paymentPricing';
 
 const CF_BASE =
   process.env.CASHFREE_ENV === 'production'
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     let finalAmount = 0;
     let userId: string | null = null;
     let validatedOfferCode: string | null = null;
+    let appliedRuleType: 'email' | 'college' | 'common' = 'common';
 
     if (itemType === 'certificate' || itemType === 'physical-certificate') {
       const auth = await getAuthUser();
@@ -42,13 +44,12 @@ export async function POST(req: Request) {
       }
       userId = auth.userId;
 
-      const cfg = await db
-        .collection('payment_config')
-        .findOne({ _id: 'prices' as unknown as import('mongodb').ObjectId });
+      const cfg = await resolveUserPaymentConfig(db, userId);
+      appliedRuleType = cfg.appliedRule?.type ?? 'common';
 
       if (itemType === 'certificate') {
-        const base = typeof cfg?.eCertPrice === 'number' ? cfg.eCertPrice : 149;
-        const disc = typeof cfg?.eCertDiscount === 'number' ? cfg.eCertDiscount : 0;
+        const base = cfg.eCertPrice;
+        const disc = cfg.eCertDiscount;
         const net = disc > 0 ? Math.max(1, Math.round(base * (1 - disc / 100))) : base;
 
         if (offerCode && typeof offerCode === 'string' && offerCode.trim()) {
@@ -69,8 +70,8 @@ export async function POST(req: Request) {
           finalAmount = net;
         }
       } else {
-        const base = typeof cfg?.physicalCertPrice === 'number' ? cfg.physicalCertPrice : 149;
-        const disc = typeof cfg?.physicalCertDiscount === 'number' ? cfg.physicalCertDiscount : 0;
+        const base = cfg.physicalCertPrice;
+        const disc = cfg.physicalCertDiscount;
         finalAmount = disc > 0 ? Math.max(1, Math.round(base * (1 - disc / 100))) : base;
       }
     } else if (itemType === 'internship' || itemType === 'program') {
@@ -122,6 +123,7 @@ export async function POST(req: Request) {
       mode: mode ?? null,
       itemName: String(itemName || ''),
       expectedAmount: finalAmount,
+      appliedRuleType,
       offerCode: validatedOfferCode,
       status: 'PENDING',
       createdAt: new Date(),

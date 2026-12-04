@@ -527,24 +527,21 @@ export default function DashboardPage() {  const router = useRouter();
       const cr = await fetch(`/api/course?domain=${encodeURIComponent(data.user.domain)}`);
       const cd = await cr.json();
       if (cd.success) setWeeks(cd.weeks); else setNoData(true);
+
+      fetch('/api/admin/payment-config', { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.success && d.config) {
+            setECertPrice(d.config.eCertPrice ?? 149);
+            setECertDiscount(d.config.eCertDiscount ?? 0);
+            setPhysicalCertPrice(d.config.physicalCertPrice ?? 149);
+            setPhysicalCertDiscount(d.config.physicalCertDiscount ?? 0);
+          }
+        })
+        .catch(() => {/* use defaults */});
     } catch { router.push('/sign-in'); }
     finally { setLoading(false); }
   }, [router]);
-
-  // Fetch payment config prices
-  useEffect(() => {
-    fetch('/api/admin/payment-config')
-      .then(r => r.json())
-      .then(d => {
-        if (d.success && d.config) {
-          setECertPrice(d.config.eCertPrice ?? 149);
-          setECertDiscount(d.config.eCertDiscount ?? 0);
-          setPhysicalCertPrice(d.config.physicalCertPrice ?? 149);
-          setPhysicalCertDiscount(d.config.physicalCertDiscount ?? 0);
-        }
-      })
-      .catch(() => {/* use defaults */});
-  }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
 

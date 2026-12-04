@@ -1,20 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { requireAdminKey } from '@/lib/security';
+import { getAuthUser } from '@/lib/auth';
+import { resolveUserPaymentConfig } from '@/lib/paymentPricing';
 
-const DEFAULT_CONFIG = {
-  eCertPrice: 149,
-  eCertDiscount: 0,
-  physicalCertPrice: 300,
-  physicalCertDiscount: 0,
-};
+export const dynamic = 'force-dynamic';
 
-/* GET — fetch current prices (public read-only for dashboard display) */
+/* GET — fetch effective prices for the signed-in student (or common prices if unauthenticated) */
 export async function GET() {
   try {
-    const db  = await getDatabase();
-    const cfg = await db.collection('payment_config').findOne({ _id: 'prices' as unknown as import('mongodb').ObjectId });
-    return NextResponse.json({ success: true, config: cfg ?? DEFAULT_CONFIG });
+    const [db, auth] = await Promise.all([getDatabase(), getAuthUser()]);
+    const config = await resolveUserPaymentConfig(db, auth?.userId ?? null);
+    return NextResponse.json(
+      { success: true, config },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (e) {
     console.error('[GET /api/admin/payment-config]', e);
     return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
