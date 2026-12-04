@@ -281,14 +281,31 @@
 }
 .textInput:focus { border-color: var(--primary, #6B9080); box-shadow: 0 0 0 3px rgba(107,144,128,0.16); }
 
-.collegeSugRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.collegeSugHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-top: 10px; margin-bottom: 6px; flex-wrap: wrap;
+}
+.collegeSugCount {
+  font-size: 0.75rem; font-weight: 700; color: var(--primary-dark, #3F5F54);
+}
+.collegeSugNote {
+  font-size: 0.72rem; color: var(--secondary-text, #66736D);
+}
+.collegeSugRow {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 200px; overflow-y: auto; padding: 10px;
+  background: var(--card, #FFFFFF); border: 1px solid var(--border, #E2E9E5);
+  border-radius: 10px;
+}
 .collegeSugChip {
-  font-size: 0.74rem; font-weight: 600; color: var(--primary-dark, #3F5F54);
-  background: var(--card, #FFFFFF); border: 1px solid var(--primary-light, #DCE9E3);
-  border-radius: 999px; padding: 3px 10px; cursor: pointer;
+  font-size: 0.75rem; font-weight: 600; color: var(--primary-dark, #3F5F54);
+  background: #F0F6F3; border: 1px solid var(--primary-light, #DCE9E3);
+  border-radius: 999px; padding: 4px 11px; cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
-.collegeSugChip:hover { background: #eef7f3; border-color: var(--primary, #6B9080); }
+.collegeSugChip:hover, .collegeSugChipActive {
+  background: var(--primary, #6B9080); border-color: var(--primary, #6B9080); color: #ffffff;
+}
 
 /* CSV Drag & Drop + Textarea */
 .dropZone {

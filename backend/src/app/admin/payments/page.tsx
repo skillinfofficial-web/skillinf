@@ -123,12 +123,11 @@ export default function PaymentsPage() {
   const parsedRuleEmails = useMemo(() => parseEmailsFromText(ruleEmailText), [ruleEmailText]);
 
   const collegeSuggestions = useMemo(() => {
-    const q = ruleCollegeName.trim().toLowerCase();
+    const q = ruleCollegeName.trim().replace(/\s+/g, ' ').toLowerCase();
     if (!registeredColleges.length) return [];
-    const list = q
-      ? registeredColleges.filter((c) => c.toLowerCase().includes(q) && c.toLowerCase() !== q)
+    return q
+      ? registeredColleges.filter((c) => c.toLowerCase().includes(q))
       : registeredColleges;
-    return list.slice(0, 6);
   }, [registeredColleges, ruleCollegeName]);
 
   /* Derived previews */
@@ -631,19 +630,39 @@ export default function PaymentsPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
-                    {collegeSuggestions.length > 0 && (
-                      <div className={styles.collegeSugRow}>
-                        {collegeSuggestions.map((college) => (
-                          <button
-                            key={college}
-                            type="button"
-                            className={styles.collegeSugChip}
-                            onClick={() => setRuleCollegeName(college)}
-                          >
-                            + {college}
-                          </button>
-                        ))}
-                      </div>
+                    {registeredColleges.length > 0 && (
+                      <>
+                        <div className={styles.collegeSugHeader}>
+                          <span className={styles.collegeSugCount}>
+                            Showing {collegeSuggestions.length} of {registeredColleges.length} college{registeredColleges.length === 1 ? '' : 's'} from DB
+                          </span>
+                          <span className={styles.collegeSugNote}>
+                            Deduplicated &amp; matched case-insensitively — click any college to select
+                          </span>
+                        </div>
+                        {collegeSuggestions.length > 0 && (
+                          <div className={styles.collegeSugRow}>
+                            {collegeSuggestions.map((college) => {
+                              const isSelected =
+                                ruleCollegeName.trim().replace(/\s+/g, ' ').toLowerCase() ===
+                                college.trim().replace(/\s+/g, ' ').toLowerCase();
+                              return (
+                                <button
+                                  key={college}
+                                  type="button"
+                                  className={`${styles.collegeSugChip} ${isSelected ? styles.collegeSugChipActive : ''}`}
+                                  onClick={() => {
+                                    setRuleCollegeName(college);
+                                    setRuleError('');
+                                  }}
+                                >
+                                  {isSelected ? '✓ ' : '+ '}{college}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

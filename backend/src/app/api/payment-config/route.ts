@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { requireAdmin } from '@/lib/adminAuth';
+import { normalizeCollegeName } from '@/lib/paymentCustomRules';
 
 const DEFAULT_CONFIG = {
   eCertPrice: 149,
@@ -22,13 +23,30 @@ export async function GET(req: NextRequest) {
       db.collection('users').distinct('collegeUniversity'),
     ]);
 
-    const colleges = Array.from(
-      new Set(
-        (rawColleges as unknown[])
-          .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
-          .map((c) => c.trim().replace(/\s+/g, ' ')),
-      ),
-    ).sort((a, b) => a.localeCompare(b));
+    // Deduplicate colleges case-insensitively (preferring well-capitalized casing when duplicates exist)
+    const collegeMap = new Map<string, string>();
+    for (const raw of rawColleges as unknown[]) {
+      if (typeof raw !== 'string') continue;
+      const cleaned = raw.trim().replace(/\s+/g, ' ');
+      const norm = normalizeCollegeName(cleaned);
+      if (!norm) continue;
+      const existing = collegeMap.get(norm);
+      if (!existing) {
+        collegeMap.set(norm, cleaned);
+      } else {
+        const capScore = (s: string) => (s.match(/[A-Z]/g) || []).length;
+        // Prefer mixed/title case over all-lowercase or all-uppercase noise
+        const isAllUpper = (s: string) => s === s.toUpperCase() && s !== s.toLowerCase();
+        if (isAllUpper(existing) && !isAllUpper(cleaned)) {
+          collegeMap.set(norm, cleaned);
+        } else if (!isAllUpper(cleaned) && capScore(cleaned) > capScore(existing)) {
+          collegeMap.set(norm, cleaned);
+        }
+      }
+    }
+    const colleges = Array.from(collegeMap.values()).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    );
 
     const customRules = rulesDocs.map((r) => ({
       _id: r._id.toString(),
