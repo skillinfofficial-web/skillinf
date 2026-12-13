@@ -23,18 +23,21 @@ export async function GET(req: NextRequest) {
       .sort({ updatedAt: -1 })
       .toArray();
 
-    // Build a lookup: email → user doc (for startDate)
+    // Build a lookup: email → user doc (for startDate + endDate)
     const emails = [...new Set(reviews.map((r) => r.email as string))];
     const users = emails.length
       ? await db.collection('users').find({ email: { $in: emails } }, {
-          projection: { email: 1, domain: 1, startDate: 1 },
+          projection: { email: 1, domain: 1, startDate: 1, endDate: 1 },
         }).toArray()
       : [];
 
     // Index by "email::domain" for fast lookup
-    const userMap = new Map<string, { startDate: string }>();
+    const userMap = new Map<string, { startDate: string; endDate: string | null }>();
     users.forEach((u) => {
-      userMap.set(`${u.email}::${u.domain}`, { startDate: u.startDate as string });
+      userMap.set(`${u.email}::${u.domain}`, {
+        startDate: u.startDate as string,
+        endDate: (u.endDate as string | undefined) ?? null,
+      });
     });
 
     // Load full week data (deadlineDays + projectTitle + projectDescription)
@@ -73,6 +76,7 @@ export async function GET(req: NextRequest) {
         _id: r._id.toString(),
         submittedAt:          (r.createdAt as Date | string | undefined)?.toString() ?? null,
         weekDeadlineDate,
+        internshipEndDate:    user?.endDate ?? null,
         weekProjectTitle:     weekData?.projectTitle     ?? null,
         weekProjectDescription: weekData?.projectDescription ?? null,
       };

@@ -1,8 +1,25 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { CheckCircle2, XCircle, Link2, Loader2, AlertCircle, ExternalLink, FolderOpen, ChevronDown, ChevronUp, Search, Phone, Mail, Send, FileText } from 'lucide-react';
+import { CheckCircle2, XCircle, Link2, Loader2, AlertCircle, ExternalLink, FolderOpen, ChevronDown, ChevronUp, Search, Phone, Mail, Send, FileText, Calendar } from 'lucide-react';
 import styles from './LinkedInVerify.module.css';
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function toISTDateKey(val?: string | null): string | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function getTomorrowISTDateKey(): string {
+  const istNow = new Date(Date.now() + IST_OFFSET_MS);
+  istNow.setUTCDate(istNow.getUTCDate() + 1);
+  return istNow.toISOString().slice(0, 10);
+}
 
 function safeHref(raw?: string | null): string | null {
   if (!raw) return null;
@@ -37,6 +54,7 @@ interface ProjectReview {
   createdAt: string; updatedAt: string;
   submittedAt?: string | null;
   weekDeadlineDate?: string | null;
+  internshipEndDate?: string | null;
   weekProjectTitle?: string | null;
   weekProjectDescription?: string | null;
 }
@@ -44,6 +62,7 @@ interface PersonGroup {
   email: string; name: string; mobileNumber: string; domain: string;
   reviews: ProjectReview[];
   pendingCount: number;
+  latestReview?: ProjectReview;
 }
 
 const resStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
@@ -79,6 +98,8 @@ export default function LinkedInVerifyPage() {
   const [prActionMsg, setPrActionMsg] = useState<{ id: string; msg: string; ok: boolean } | null>(null);
   const [prBusyId,  setPrBusyId]  = useState<string | null>(null);
   const [prSearch,  setPrSearch]  = useState('');
+  const [todayReviewOnly, setTodayReviewOnly] = useState(false);
+  const [todayReviewDate, setTodayReviewDate] = useState(() => getTomorrowISTDateKey());
   // expanded: which person containers + which step rows are open
   const [expandedPerson, setExpandedPerson] = useState<string | null>(null);
   const [expandedStep,   setExpandedStep]   = useState<string | null>(null);
@@ -134,31 +155,58 @@ export default function LinkedInVerifyPage() {
       g.reviews.push(r);
       if (r.status === 'pending') g.pendingCount++;
     });
+    const getSubmitMs = (r: ProjectReview) => {
+      const ms = new Date(r.submittedAt ?? r.createdAt).getTime();
+      return Number.isNaN(ms) ? 0 : ms;
+    };
     const latestTime = (g: PersonGroup, statusFilter?: string) => {
       const filtered = statusFilter ? g.reviews.filter(r => r.status === statusFilter) : g.reviews;
       if (!filtered.length) return 0;
-      return Math.max(...filtered.map(r => new Date(r.submittedAt ?? r.createdAt).getTime()));
+      return Math.max(...filtered.map(getSubmitMs));
     };
-    // Sort: most recent PENDING first, then most recent any submission, then alphabetical
-    return Array.from(map.values()).sort((a, b) => {
-      if (a.pendingCount !== b.pendingCount) return b.pendingCount - a.pendingCount;
-      const tA = latestTime(a, 'pending') || latestTime(a);
-      const tB = latestTime(b, 'pending') || latestTime(b);
-      if (tB !== tA) return tB - tA;
-      return a.name.localeCompare(b.name);
-    });
+
+    return Array.from(map.values())
+      .map(g => {
+        const latestReview = g.reviews.reduce<ProjectReview | undefined>((best, cur) => {
+          if (!best) return cur;
+          const diff = getSubmitMs(cur) - getSubmitMs(best);
+          if (diff !== 0) return diff > 0 ? cur : best;
+          return cur.step > best.step ? cur : best;
+        }, undefined);
+        return { ...g, latestReview };
+      })
+      // Sort: most recent PENDING first, then most recent any submission, then alphabetical
+      .sort((a, b) => {
+        if (a.pendingCount !== b.pendingCount) return b.pendingCount - a.pendingCount;
+        const tA = latestTime(a, 'pending') || latestTime(a);
+        const tB = latestTime(b, 'pending') || latestTime(b);
+        if (tB !== tA) return tB - tA;
+        return a.name.localeCompare(b.name);
+      });
   }, [reviews]);
 
-  /* ── Project reviews search filter ── */
+  /* ── Project reviews search + Today Review date filter ── */
   const filteredPersonGroups = useMemo(() => {
-    if (!prSearch.trim()) return personGroups;
+    let list = personGroups;
+
+    if (todayReviewOnly && todayReviewDate) {
+      list = list.filter(p => {
+        const latest = p.latestReview;
+        if (!latest) return false;
+        const weekEndKey = toISTDateKey(latest.weekDeadlineDate);
+        const internEndKey = toISTDateKey(latest.internshipEndDate);
+        return weekEndKey === todayReviewDate || internEndKey === todayReviewDate;
+      });
+    }
+
+    if (!prSearch.trim()) return list;
     const q = prSearch.toLowerCase();
-    return personGroups.filter(p =>
+    return list.filter(p =>
       p.name.toLowerCase().includes(q) ||
       p.email.toLowerCase().includes(q) ||
       p.domain.toLowerCase().includes(q)
     );
-  }, [personGroups, prSearch]);
+  }, [personGroups, prSearch, todayReviewOnly, todayReviewDate]);
 
   /* ── Resume verification action ── */
   const resumeAct = async (record: ResumeRecord, action: 'verify' | 'unverify') => {
@@ -675,7 +723,7 @@ export default function LinkedInVerifyPage() {
       {/* ══════════════════ PROJECT REVIEWS TAB ══════════════════ */}
       {tab === 'projects' && (
         <>
-          {/* Search bar */}
+          {/* Search bar + Today Review date filter */}
           <div className={styles.liSearchRow}>
             <div className={styles.liSearchWrap}>
               <Search size={15} className={styles.liSearchIcon} />
@@ -691,6 +739,51 @@ export default function LinkedInVerifyPage() {
                 <button className={styles.liSearchClear} onClick={() => setPrSearch('')}>✕</button>
               )}
             </div>
+
+            <div className={styles.prFilterGroup}>
+              <label
+                className={`${styles.todayCheckLabel} ${todayReviewOnly ? styles.todayCheckLabelActive : ''}`}
+                htmlFor="today-review-checkbox"
+              >
+                <input
+                  id="today-review-checkbox"
+                  type="checkbox"
+                  className={styles.todayCheckbox}
+                  checked={todayReviewOnly}
+                  onChange={e => {
+                    const checked = e.target.checked;
+                    setTodayReviewOnly(checked);
+                    if (checked && !todayReviewDate) {
+                      setTodayReviewDate(getTomorrowISTDateKey());
+                    }
+                  }}
+                />
+                <Calendar size={14} />
+                Today Review
+              </label>
+
+              {todayReviewOnly && (
+                <div className={styles.dateFilterWrap}>
+                  <span className={styles.dateFilterLabel}>End Date:</span>
+                  <input
+                    id="today-review-date"
+                    type="date"
+                    className={styles.dateFilterInput}
+                    value={todayReviewDate}
+                    onChange={e => setTodayReviewDate(e.target.value)}
+                  />
+                  {todayReviewDate !== getTomorrowISTDateKey() && (
+                    <button
+                      type="button"
+                      className={styles.dateResetBtn}
+                      onClick={() => setTodayReviewDate(getTomorrowISTDateKey())}
+                    >
+                      Tomorrow
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className={styles.counts}>
@@ -698,7 +791,7 @@ export default function LinkedInVerifyPage() {
             <span className={`${styles.countPill} ${styles.countApproved}`}>{reviews.filter(r => r.status === 'approved').length} Approved</span>
             <span className={`${styles.countPill} ${styles.countRejected}`}>{reviews.filter(r => r.status === 'rejected').length} Rejected</span>
             <span className={styles.countPill} style={{ marginLeft: 'auto' }}>
-              {prSearch.trim() ? `${filteredPersonGroups.length} / ${personGroups.length}` : personGroups.length}
+              {(prSearch.trim() || todayReviewOnly) ? `${filteredPersonGroups.length} / ${personGroups.length}` : personGroups.length}
               {' '}{personGroups.length === 1 ? 'Student' : 'Students'}
             </span>
           </div>
@@ -716,7 +809,11 @@ export default function LinkedInVerifyPage() {
             <div className={styles.stateBox}>
               <Search size={36} className={styles.emptyIcon} />
               <p className={styles.emptyTitle}>No matching students</p>
-              <p className={styles.emptyHint}>No submissions match &ldquo;{prSearch}&rdquo;. Try a different name, email or domain.</p>
+              <p className={styles.emptyHint}>
+                {todayReviewOnly
+                  ? `No student's latest submitted project has an end date matching ${todayReviewDate}${prSearch.trim() ? ` for "${prSearch}"` : ''}.`
+                  : <>No submissions match &ldquo;{prSearch}&rdquo;. Try a different name, email or domain.</>}
+              </p>
             </div>
           )}
 
@@ -756,6 +853,14 @@ export default function LinkedInVerifyPage() {
                         </div>
                       </div>
                       <div className={styles.personHeadRight}>
+                        {todayReviewOnly && person.latestReview && (
+                          <span className={styles.stepRowDeadline}>
+                            Latest Step {person.latestReview.step} Ends:{' '}
+                            {new Date(
+                              person.latestReview.weekDeadlineDate || person.latestReview.internshipEndDate || todayReviewDate,
+                            ).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          </span>
+                        )}
                         {person.pendingCount > 0 && (
                           <span className={styles.personPendingBadge}>{person.pendingCount} pending</span>
                         )}
