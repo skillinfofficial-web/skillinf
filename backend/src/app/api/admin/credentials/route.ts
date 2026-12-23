@@ -110,6 +110,38 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// ── PATCH — update permissions for an existing credential (master admin + master password)
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, { masterOnly: true });
+  if ('error' in auth) return auth.error;
+
+  try {
+    const { id, permissions, masterPassword } = await req.json();
+    if (typeof masterPassword !== 'string' || !(await verifyMasterPassword(masterPassword))) {
+      return NextResponse.json({ success: false, message: 'Master password incorrect.' }, { status: 403 });
+    }
+    if (!id || !ObjectId.isValid(String(id))) {
+      return NextResponse.json({ success: false, message: 'Invalid ID.' }, { status: 400 });
+    }
+    if (!Array.isArray(permissions)) {
+      return NextResponse.json({ success: false, message: 'Permissions must be an array.' }, { status: 400 });
+    }
+
+    const db = await getDatabase();
+    const result = await db.collection('admin_credentials').updateOne(
+      { _id: new ObjectId(String(id)) },
+      { $set: { permissions, updatedAt: new Date() } },
+    );
+    if (result.matchedCount === 0) {
+      return NextResponse.json({ success: false, message: 'Credential not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, message: 'Permissions updated successfully.' });
+  } catch (e) {
+    console.error('[PATCH /api/admin/credentials]', e);
+    return NextResponse.json({ success: false, message: 'Server error.' }, { status: 500 });
+  }
+}
+
 // ── DELETE — remove a credential (master admin + master password confirmation)
 export async function DELETE(req: NextRequest) {
   const auth = await requireAdmin(req, { masterOnly: true });

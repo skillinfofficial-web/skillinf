@@ -33,8 +33,9 @@ export default function AdminProfilePage() {
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState('');
 
-  /* ── New credential form ── */
+  /* ── New / Edit credential form ── */
   const [showForm, setShowForm] = useState(false);
+  const [editingCred, setEditingCred] = useState<Credential | null>(null);
   const [newLabel,    setNewLabel]    = useState('');
   const [newEmail,    setNewEmail]    = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -119,22 +120,28 @@ export default function AdminProfilePage() {
     setFormStep(2);
   };
 
-  /* ── Submit ── */
+  /* ── Submit (create or update permissions) ── */
   const handleCreate = async () => {
     setFormError(''); setFormSaving(true);
     try {
+      const isEditing = editingCred !== null;
       const res = await fetch('/api/admin/credentials', {
-        method:  'POST',
+        method:  isEditing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          label: newLabel.trim(), email: newEmail.trim(),
-          password: newPassword, permissions: newPerms,
-          masterPassword: masterPwd,
-        }),
+        body:    JSON.stringify(
+          isEditing
+            ? { id: editingCred._id, permissions: newPerms, masterPassword: masterPwd }
+            : {
+                label: newLabel.trim(), email: newEmail.trim(),
+                password: newPassword, permissions: newPerms,
+                masterPassword: masterPwd,
+              }
+        ),
       });
       const data = await res.json();
       if (data.success) {
-        setFormSuccess('Credential created successfully!');
+        setFormSuccess(isEditing ? 'Permissions updated successfully!' : 'Credential created successfully!');
+        setEditingCred(null);
         setNewLabel(''); setNewEmail(''); setNewPassword('');
         setNewPerms([]); setMasterPwd(''); setFormStep(1); setShowForm(false);
         setTimeout(() => setFormSuccess(''), 4000);
@@ -144,6 +151,25 @@ export default function AdminProfilePage() {
       }
     } catch { setFormError('Network error.'); }
     finally { setFormSaving(false); }
+  };
+
+  /* ── Open existing credential for permission edit ── */
+  const startEditCred = (cred: Credential) => {
+    setEditingCred(cred);
+    setNewLabel(cred.label);
+    setNewEmail(cred.email);
+    setNewPassword('');
+    setNewPerms(
+      pages.map(p => {
+        const existing = cred.permissions.find(cp => cp.key === p.key);
+        return existing ? { ...existing } : { key: p.key, view: false, edit: false };
+      })
+    );
+    setMasterPwd('');
+    setFormError('');
+    setFormStep(2);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   /* ── Delete ── */
@@ -164,6 +190,7 @@ export default function AdminProfilePage() {
   };
 
   const resetForm = () => {
+    setEditingCred(null);
     setNewLabel(''); setNewEmail(''); setNewPassword('');
     setNewPerms([]); setMasterPwd(''); setFormError('');
     setFormStep(1); setShowForm(false);
@@ -229,7 +256,7 @@ export default function AdminProfilePage() {
             <button
               id="add-credential-btn"
               className={styles.addBtn}
-              onClick={() => { setShowForm(true); setFormStep(1); }}
+              onClick={() => { setEditingCred(null); setNewLabel(''); setNewEmail(''); setNewPassword(''); setNewPerms([]); setMasterPwd(''); setFormError(''); setShowForm(true); setFormStep(1); }}
             >
               <Plus size={15} /> Add Credential
             </button>
@@ -244,7 +271,9 @@ export default function AdminProfilePage() {
             <div className={styles.formCard}>
               <div className={styles.formCardHeader}>
                 <h2 className={styles.formTitle}>
-                  {formStep === 1 ? '① Credential Details' : '② Page Permissions'}
+                  {editingCred
+                    ? `Edit Permissions — ${editingCred.label}`
+                    : formStep === 1 ? '① Credential Details' : '② Page Permissions'}
                 </h2>
                 <button className={styles.formClose} onClick={resetForm}><X size={16} /></button>
               </div>
@@ -379,8 +408,11 @@ export default function AdminProfilePage() {
                   </div>
 
                   <div className={styles.formActions}>
-                    <button className={styles.backBtn} onClick={() => { setFormStep(1); setFormError(''); }}>
-                      ← Back
+                    <button
+                      className={styles.backBtn}
+                      onClick={() => editingCred ? resetForm() : (setFormStep(1), setFormError(''))}
+                    >
+                      {editingCred ? 'Cancel' : '← Back'}
                     </button>
                     <button
                       id="create-credential-btn"
@@ -389,8 +421,8 @@ export default function AdminProfilePage() {
                       disabled={formSaving || !masterPwd}
                     >
                       {formSaving
-                        ? <><Loader2 size={14} className={styles.spin} /> Creating…</>
-                        : <><Key size={14} /> Create Credential</>}
+                        ? <><Loader2 size={14} className={styles.spin} /> {editingCred ? 'Saving…' : 'Creating…'}</>
+                        : <><Key size={14} /> {editingCred ? 'Save Permissions' : 'Create Credential'}</>}
                     </button>
                   </div>
                 </div>
@@ -431,6 +463,13 @@ export default function AdminProfilePage() {
                   <div className={styles.credCardRight}>
                     <span className={styles.credPageCount}>{grantedPages.length} pages</span>
                     <span className={styles.credDate}>{fmtDate(cred.createdAt)}</span>
+                    <button
+                      className={styles.editCredBtn}
+                      title="Edit permissions"
+                      onClick={e => { e.stopPropagation(); startEditCred(cred); }}
+                    >
+                      <Edit3 size={14} />
+                    </button>
                     <button
                       className={styles.deleteBtn}
                       onClick={e => { e.stopPropagation(); setDeleteTarget(cred); setDeletePwd(''); setDeleteError(''); }}

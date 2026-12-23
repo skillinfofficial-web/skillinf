@@ -27,13 +27,56 @@ export function getMasterEmail(): string {
   return (process.env.ADMIN_MASTER_EMAIL?.trim() || 'skillinfofficial@gmail.com').toLowerCase();
 }
 
-// GET — return verified admin session info
+// GET — return verified admin session info (refreshing sub-admin permissions from DB)
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   const session = await verifyAdminToken(token);
   if (!session) {
     return NextResponse.json({ success: false, authenticated: false }, { status: 401 });
   }
+
+  if (session.role === 'sub') {
+    try {
+      const db = await getDatabase();
+      const doc = await db.collection('admin_credentials').findOne(
+        { email: session.email.toLowerCase() },
+        { projection: { permissions: 1, label: 1 } },
+      );
+      if (!doc) {
+        const res = NextResponse.json({ success: false, authenticated: false }, { status: 401 });
+        clearAdminSessionCookie(res);
+        return res;
+      }
+      const freshPermissions = Array.isArray(doc.permissions)
+        ? (doc.permissions as AdminPagePermission[])
+        : [];
+      const freshLabel = (doc.label as string) || session.label;
+      const res = NextResponse.json({
+        success: true,
+        authenticated: true,
+        role: 'sub',
+        email: session.email,
+        label: freshLabel,
+        permissions: freshPermissions,
+      });
+      if (
+        JSON.stringify(freshPermissions) !== JSON.stringify(session.permissions) ||
+        freshLabel !== session.label
+      ) {
+        const remainingTtl = Math.max(60, session.exp - Math.floor(Date.now() / 1000));
+        const refreshed = await signAdminToken(
+          { role: 'sub', email: session.email, label: freshLabel, permissions: freshPermissions },
+          remainingTtl,
+        );
+        setAdminSessionCookie(res, refreshed);
+      }
+      return res;
+    } catch (e) {
+      console.error('[GET /api/admin/auth]', e);
+      return NextResponse.json({ success: false, message: 'Database error.' }, { status: 500 });
+    }
+  }
+
   return NextResponse.json({
     success: true,
     authenticated: true,

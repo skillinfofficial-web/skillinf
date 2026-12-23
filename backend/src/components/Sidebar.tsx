@@ -77,9 +77,10 @@ export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [role, setRole] = useState<'master' | 'sub'>('master');
   const [allowedKeys, setAllowedKeys] = useState<Set<string> | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
 
   useEffect(() => {
-    fetch('/api/admin/auth')
+    fetch('/api/admin/auth', { cache: 'no-store' })
       .then(r => r.json())
       .then(d => {
         if (d?.success && d.role === 'sub' && Array.isArray(d.permissions)) {
@@ -90,12 +91,14 @@ export default function Sidebar() {
               .map((p: { key: string }) => p.key)
           );
           setAllowedKeys(keys);
-        } else {
+          setAuthLoaded(true);
+        } else if (d?.success && d.role === 'master') {
           setRole('master');
           setAllowedKeys(null);
+          setAuthLoaded(true);
         }
       })
-      .catch(() => { /* keep default until verified by server */ });
+      .catch(() => { /* keep nav hidden until verified by server */ });
   }, []);
 
   const isActive = (path: string) => {
@@ -153,7 +156,7 @@ export default function Sidebar() {
 
         {/* Navigation */}
         <nav className={styles.nav}>
-          {navSections.map((section) => {
+          {authLoaded && navSections.map((section) => {
             const visibleItems = role === 'sub' && allowedKeys
               ? section.items.filter(item => allowedKeys.has(item.key))
               : section.items;

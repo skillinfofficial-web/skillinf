@@ -363,6 +363,17 @@
 .credDate { font-size: 0.72rem; color: var(--secondary-text); }
 .chevron { color: var(--secondary-text); }
 
+.editCredBtn {
+  background: none; border: none;
+  color: var(--primary-dark);
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s;
+  flex-shrink: 0;
+}
+.editCredBtn:hover { background: var(--primary-light); }
+
 .deleteBtn {
   background: none; border: none;
   color: #ef4444;
