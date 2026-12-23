@@ -26,6 +26,7 @@ const PAGE_GROUPS: { title: string; keys: string[] }[] = [
 /* ── Main page ──────────────────────────────────────────────────────────── */
 export default function AdminProfilePage() {
   const [tab, setTab] = useState<'profile' | 'credentials'>('profile');
+  const [sessionInfo, setSessionInfo] = useState<{ role: 'master' | 'sub'; label: string; email: string } | null>(null);
 
   /* ── Credentials state ── */
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -65,6 +66,21 @@ export default function AdminProfilePage() {
       else setError(d.message || 'Failed to load credentials.');
     } catch { setError('Network error.'); }
     finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/admin/auth', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (d?.success) {
+          setSessionInfo({
+            role: d.role === 'sub' ? 'sub' : 'master',
+            label: d.label || (d.role === 'sub' ? 'Sub-Admin' : 'Master Admin'),
+            email: d.email || '',
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -204,11 +220,15 @@ export default function AdminProfilePage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.avatarWrap}>
-          <div className={styles.avatar}>SA</div>
+          <div className={styles.avatar}>
+            {(sessionInfo?.label || 'SA').slice(0, 2).toUpperCase()}
+          </div>
           <div>
-            <h1 className={styles.name}>Skillinf Admin</h1>
-            <p className={styles.email}>skillinfofficial@gmail.com</p>
-            <span className={styles.masterBadge}><BadgeCheck size={13} /> Master Admin</span>
+            <h1 className={styles.name}>{sessionInfo?.label || 'Skillinf Admin'}</h1>
+            <p className={styles.email}>{sessionInfo?.email || 'Loading…'}</p>
+            <span className={styles.masterBadge}>
+              <BadgeCheck size={13} /> {sessionInfo?.role === 'sub' ? 'Sub-Admin' : 'Master Admin'}
+            </span>
           </div>
         </div>
       </header>
@@ -237,9 +257,24 @@ export default function AdminProfilePage() {
       {/* ══ PROFILE TAB ══ */}
       {tab === 'profile' && (
         <div className={styles.profileCard}>
-          <div className={styles.profileRow}><span className={styles.profileLabel}>Role</span><span className={styles.profileValue}>Master Administrator</span></div>
-          <div className={styles.profileRow}><span className={styles.profileLabel}>Email</span><span className={styles.profileValue}>skillinfofficial@gmail.com</span></div>
-          <div className={styles.profileRow}><span className={styles.profileLabel}>Access</span><span className={styles.profileValue}>Full — all pages, view &amp; edit</span></div>
+          <div className={styles.profileRow}>
+            <span className={styles.profileLabel}>Role</span>
+            <span className={styles.profileValue}>
+              {sessionInfo?.role === 'sub' ? 'Sub-Administrator (limited page access)' : 'Master Administrator'}
+            </span>
+          </div>
+          <div className={styles.profileRow}>
+            <span className={styles.profileLabel}>Email</span>
+            <span className={styles.profileValue}>{sessionInfo?.email || 'Loading…'}</span>
+          </div>
+          <div className={styles.profileRow}>
+            <span className={styles.profileLabel}>Access</span>
+            <span className={styles.profileValue}>
+              {sessionInfo?.role === 'sub'
+                ? 'Assigned pages only — ask Master Admin to grant Event Certificates'
+                : 'Full — all pages, view & edit'}
+            </span>
+          </div>
           <div className={styles.profileRow}><span className={styles.profileLabel}>Session</span><span className={styles.profileValue}>8 hours</span></div>
         </div>
       )}
