@@ -14,6 +14,7 @@ export const ALL_PAGES = [
   { key: 'domains',              label: 'Domains',                path: '/admin/domains' },
   { key: 'platforms',            label: 'Platforms',              path: '/admin/platforms' },
   { key: 'announcement',         label: 'Announcement Bar',       path: '/admin/announcement' },
+  { key: 'event-certificates',   label: 'Event Certificates',     path: '/admin/event-certificates' },
   { key: 'applications',         label: 'Applications',           path: '/admin/applications' },
   { key: 'e-certificate',        label: 'E-Certificate',          path: '/admin/e-certificate' },
   { key: 'linkedin-verify',      label: 'Verification',           path: '/admin/linkedin-verify' },

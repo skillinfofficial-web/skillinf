@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
-import { requireAdmin } from '@/lib/adminAuth';
+import { hasAdminPermission, requireAdmin } from '@/lib/adminAuth';
 
 // ── GET /api/programs ─────────────────────────────────────────
 export async function GET(req: NextRequest) {
-  const auth = await requireAdmin(req, { pageKey: 'programs' });
+  const auth = await requireAdmin(req);
   if ('error' in auth) return auth.error;
+  if (
+    !hasAdminPermission(auth.session, 'programs') &&
+    !hasAdminPermission(auth.session, 'event-certificates')
+  ) {
+    return NextResponse.json({ success: false, message: 'Insufficient permissions.' }, { status: 403 });
+  }
 
   try {
     const db = await getDatabase();
