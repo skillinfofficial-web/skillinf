@@ -100,6 +100,8 @@ export default function LinkedInVerifyPage() {
   const [prSearch,  setPrSearch]  = useState('');
   const [todayReviewOnly, setTodayReviewOnly] = useState(false);
   const [todayReviewDate, setTodayReviewDate] = useState(() => getTomorrowISTDateKey());
+  // Preserve student card order across in-place approve/reject actions so cards don't jump
+  const [prOrder, setPrOrder] = useState<string[]>([]);
   // expanded: which person containers + which step rows are open
   const [expandedPerson, setExpandedPerson] = useState<string | null>(null);
   const [expandedStep,   setExpandedStep]   = useState<string | null>(null);
@@ -133,7 +135,14 @@ export default function LinkedInVerifyPage() {
     setPrLoading(true); setPrError('');
     fetch('/api/project-reviews')
       .then(r => r.json())
-      .then(d => { if (d.success) setReviews(d.reviews); else setPrError(d.message); })
+      .then(d => {
+        if (d.success) {
+          setReviews(d.reviews);
+          setPrOrder([]);
+        } else {
+          setPrError(d.message);
+        }
+      })
       .catch(() => setPrError('Network error.'))
       .finally(() => setPrLoading(false));
   };
@@ -165,7 +174,7 @@ export default function LinkedInVerifyPage() {
       return Math.max(...filtered.map(getSubmitMs));
     };
 
-    return Array.from(map.values())
+    const grouped = Array.from(map.values())
       .map(g => {
         const latestReview = g.reviews.reduce<ProjectReview | undefined>((best, cur) => {
           if (!best) return cur;
@@ -174,16 +183,27 @@ export default function LinkedInVerifyPage() {
           return cur.step > best.step ? cur : best;
         }, undefined);
         return { ...g, latestReview };
-      })
-      // Sort: most recent PENDING first, then most recent any submission, then alphabetical
-      .sort((a, b) => {
-        if (a.pendingCount !== b.pendingCount) return b.pendingCount - a.pendingCount;
-        const tA = latestTime(a, 'pending') || latestTime(a);
-        const tB = latestTime(b, 'pending') || latestTime(b);
-        if (tB !== tA) return tB - tA;
+      });
+
+    if (prOrder.length > 0) {
+      const orderIndex = new Map(prOrder.map((email, i) => [email, i]));
+      return grouped.sort((a, b) => {
+        const iA = orderIndex.get(a.email) ?? Number.MAX_SAFE_INTEGER;
+        const iB = orderIndex.get(b.email) ?? Number.MAX_SAFE_INTEGER;
+        if (iA !== iB) return iA - iB;
         return a.name.localeCompare(b.name);
       });
-  }, [reviews]);
+    }
+
+    // Initial load sort: most recent PENDING first, then most recent any submission, then alphabetical
+    return grouped.sort((a, b) => {
+      if (a.pendingCount !== b.pendingCount) return b.pendingCount - a.pendingCount;
+      const tA = latestTime(a, 'pending') || latestTime(a);
+      const tB = latestTime(b, 'pending') || latestTime(b);
+      if (tB !== tA) return tB - tA;
+      return a.name.localeCompare(b.name);
+    });
+  }, [reviews, prOrder]);
 
   /* ── Project reviews search + Today Review date filter ── */
   const filteredPersonGroups = useMemo(() => {
@@ -195,7 +215,10 @@ export default function LinkedInVerifyPage() {
         if (!latest) return false;
         const weekEndKey = toISTDateKey(latest.weekDeadlineDate);
         const internEndKey = toISTDateKey(latest.internshipEndDate);
-        return weekEndKey === todayReviewDate || internEndKey === todayReviewDate;
+        return (
+          (weekEndKey !== null && weekEndKey <= todayReviewDate) ||
+          (internEndKey !== null && internEndKey <= todayReviewDate)
+        );
       });
     }
 
@@ -249,7 +272,18 @@ export default function LinkedInVerifyPage() {
       const data = await res.json();
       setPrActionMsg({ id: review._id, msg: data.message, ok: data.success });
       if (data.success) {
-        loadPr();
+        // Freeze current student order so the card stays in place after status change
+        if (prOrder.length === 0) {
+          setPrOrder(personGroups.map(p => p.email));
+        }
+        const nextStatus: ProjectReview['status'] = action === 'approve' ? 'approved' : 'rejected';
+        setReviews(prev =>
+          prev.map(r =>
+            r._id === review._id
+              ? { ...r, status: nextStatus, updatedAt: new Date().toISOString() }
+              : r
+          )
+        );
         // On reject — open the email compose modal
         if (action === 'reject') {
           setRejectModal({ reviewId: review._id, name: data.name, email: data.email, step: data.step });
@@ -764,7 +798,7 @@ export default function LinkedInVerifyPage() {
 
               {todayReviewOnly && (
                 <div className={styles.dateFilterWrap}>
-                  <span className={styles.dateFilterLabel}>End Date:</span>
+                  <span className={styles.dateFilterLabel}>Till Date:</span>
                   <input
                     id="today-review-date"
                     type="date"
@@ -811,7 +845,7 @@ export default function LinkedInVerifyPage() {
               <p className={styles.emptyTitle}>No matching students</p>
               <p className={styles.emptyHint}>
                 {todayReviewOnly
-                  ? `No student's latest submitted project has an end date matching ${todayReviewDate}${prSearch.trim() ? ` for "${prSearch}"` : ''}.`
+                  ? `No student's latest submitted project has an end date on or before ${todayReviewDate}${prSearch.trim() ? ` for "${prSearch}"` : ''}.`
                   : <>No submissions match &ldquo;{prSearch}&rdquo;. Try a different name, email or domain.</>}
               </p>
             </div>
